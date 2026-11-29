@@ -1,0 +1,51 @@
+{
+  "name": "erlang",
+  "file_types": ["erl", "hrl"],
+  "line_comment": "%",
+  "block_comment": null,
+  "keywords": [
+    "after", "and", "andalso", "begin", "case", "catch", "cond", "end", "fun",
+    "if", "let", "not", "of", "or", "orelse", "receive", "rem", "try", "when",
+    "xor"
+  ],
+  "control_keywords": [
+    "case", "cond", "end", "fun", "if", "receive", "try", "when"
+  ],
+  "function_keywords": [],
+  "builtin_types": [
+    "atom", "boolean", "float", "function", "integer", "list", "map", "nil",
+    "pid", "port", "reference", "tuple", "bitstring", "any", "term"
+  ],
+  "raw_strings": false,
+  "triple_strings": false,
+  "rules": [
+    {
+      "type": "span",
+      "begin": "%",
+      "end": "\n",
+      "kind": "comment_line",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "\"",
+      "end": "\"",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "'",
+      "end": "'",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "pattern",
+      "body": "digits",
+      "kind": "number_literal"
+    }
+  ]
+}
