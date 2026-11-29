@@ -1,0 +1,82 @@
+{
+  "name": "julia",
+  "file_types": ["jl"],
+  "line_comment": "#",
+  "block_comment": ["#=", "=#"],
+  "keywords": [
+    "baremodule", "begin", "break", "const", "continue", "do", "else",
+    "elseif", "end", "export", "false", "finally", "for", "function", "global",
+    "if", "import", "in", "is", "let", "local", "macro", "module", "mutable",
+    "new", "outer", "primitive", "quote", "return", "struct", "true", "try",
+    "type", "using", "var", "where", "while"
+  ],
+  "control_keywords": [
+    "break", "continue", "do", "else", "elseif", "end", "finally", "for",
+    "if", "return", "try", "while"
+  ],
+  "function_keywords": ["function", "macro"],
+  "builtin_types": [
+    "Any", "AbstractArray", "AbstractChannel", "AbstractDict", "AbstractFloat",
+    "AbstractMatrix", "AbstractSet", "AbstractString", "AbstractVector", "Any",
+    "Bool", "Cchar", "Cdouble", "Cfloat", "Cint", "Channel", "Char", "Clock",
+    "Complex", "DataType", "Dict", "Enum", "Float32", "Float64", "Function",
+    "IntrinsicFunction", "Int8", "Int16", "Int32", "Int64", "Int128", "IO",
+    "Iterators", "Method", "Module", "Nothing", "Number", "Pair", "PlainChar",
+    "Process", "Rational", "Regex", "Set", "Signed", "Sockets", "SparseArrays",
+    "StackTrace", "String", "Symbol", "Task", "Tuple", "Type", "TypeVar",
+    "UInt8", "UInt16", "UInt32", "UInt64", "UInt128", "Val", "VersionNumber",
+    "WeakRef", "AbstractChannel", "AbstractError"
+  ],
+  "raw_strings": false,
+  "triple_strings": false,
+  "rules": [
+    {
+      "type": "span",
+      "begin": "#=",
+      "end": "=#",
+      "kind": "comment_block",
+      "multiline": true,
+      "nested": true
+    },
+    {
+      "type": "span",
+      "begin": "#",
+      "end": "\n",
+      "kind": "comment_line",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "\"",
+      "end": "\"",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "'",
+      "end": "'",
+      "kind": "char_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "pattern",
+      "prefix": "@",
+      "body": "ident",
+      "kind": "attribute"
+    },
+    {
+      "type": "pattern",
+      "prefix": "$",
+      "body": "ident",
+      "kind": "variable_name"
+    },
+    {
+      "type": "pattern",
+      "body": "digits",
+      "kind": "number_literal"
+    }
+  ]
+}
