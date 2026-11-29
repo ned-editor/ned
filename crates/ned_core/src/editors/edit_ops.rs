@@ -41,8 +41,10 @@ pub fn insert_char(ed: &mut editor, ch: char) {
 pub fn insert_char_pair(ed: &mut editor, ch: char) {
     let (open, close) = get_pair(ch);
 
-    // Only auto-pair opening delimiters; closers and symmetric pairs insert normally.
-    if ch != open || open == close {
+    // Auto-pair opening delimiters, including symmetric pairs (" ' `).
+    // Closers and non-delimiter characters insert normally.
+    let is_sym_pair = matches!(ch, '"' | '\'' | '`');
+    if ch != open || (open == close && !is_sym_pair) {
         insert_char(ed, ch);
         return;
     }
