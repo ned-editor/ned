@@ -1,0 +1,68 @@
+{
+  "name": "yaml",
+  "file_types": ["yaml", "yml"],
+  "line_comment": "#",
+  "block_comment": null,
+  "keywords": [
+    "true", "false", "null", "yes", "no", "on", "off", "~", "null"
+  ],
+  "control_keywords": [],
+  "function_keywords": [],
+  "builtin_types": [],
+  "raw_strings": false,
+  "triple_strings": false,
+  "rules": [
+    {
+      "type": "span",
+      "begin": "#",
+      "end": "\n",
+      "kind": "comment_line",
+      "multiline": false
+    },
+    {
+      "type": "pattern",
+      "prefix": "-",
+      "body": "non_whitespace",
+      "kind": "keyword"
+    },
+    {
+      "type": "pattern",
+      "prefix": ":",
+      "body": "non_whitespace",
+      "kind": "attribute"
+    },
+    {
+      "type": "pattern",
+      "prefix": "&",
+      "body": "ident",
+      "kind": "attribute"
+    },
+    {
+      "type": "pattern",
+      "prefix": "*",
+      "body": "ident",
+      "kind": "attribute"
+    },
+    {
+      "type": "span",
+      "begin": "\"",
+      "end": "\"",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "'",
+      "end": "'",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "pattern",
+      "body": "digits",
+      "kind": "number_literal"
+    }
+  ]
+}
