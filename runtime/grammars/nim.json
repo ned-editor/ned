@@ -1,0 +1,78 @@
+{
+  "name": "nim",
+  "file_types": ["nim"],
+  "line_comment": "#",
+  "block_comment": ["#[", "]#"],
+  "keywords": [
+    "addr", "and", "as", "asm", "async", "block", "break", "const", "continue",
+    "converter", "discard", "distinct", "div", "do", "elif", "else", "end",
+    "enum", "except", "export", "finally", "for", "from", "func", "generic",
+    "if", "import", "in", "include", "interface", "is", "isnot", "iterator",
+    "let", "macro", "method", "mod", "nil", "not", "notin", "of", "or", "out",
+    "ptr", "raise", "ref", "return", "shl", "shr", "static", "template", "then",
+    "try", "tuple", "type", "using", "var", "when", "where", "while", "with",
+    "without", "yield"
+  ],
+  "control_keywords": [
+    "break", "continue", "do", "elif", "else", "end", "for", "if", "return",
+    "try", "when", "while", "yield"
+  ],
+  "function_keywords": ["func", "proc", "macro", "method", "template"],
+  "builtin_types": [
+    "bool", "char", "int", "int8", "int16", "int32", "int64", "uint", "uint8",
+    "uint16", "uint32", "uint64", "float32", "float64", "string", "cstring",
+    "pointer", "nil", "void"
+  ],
+  "raw_strings": true,
+  "triple_strings": false,
+  "rules": [
+    {
+      "type": "span",
+      "begin": "#[",
+      "end": "]#",
+      "kind": "comment_block",
+      "multiline": true,
+      "nested": false
+    },
+    {
+      "type": "span",
+      "begin": "#",
+      "end": "\n",
+      "kind": "comment_line",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "\"",
+      "end": "\"",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "'",
+      "end": "'",
+      "kind": "char_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "pattern",
+      "prefix": "@",
+      "body": "ident",
+      "kind": "attribute"
+    },
+    {
+      "type": "pattern",
+      "prefix": "$",
+      "body": "ident",
+      "kind": "variable_name"
+    },
+    {
+      "type": "pattern",
+      "body": "digits",
+      "kind": "number_literal"
+    }
+  ]
+}
