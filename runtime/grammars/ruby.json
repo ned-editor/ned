@@ -1,0 +1,75 @@
+{
+  "name": "ruby",
+  "file_types": ["rb"],
+  "line_comment": "#",
+  "block_comment": ["=begin", "=end"],
+  "keywords": [
+    "alias", "and", "begin", "break", "case", "class", "def", "defined",
+    "do", "else", "elsif", "end", "ensure", "false", "for", "if", "in",
+    "module", "next", "nil", "not", "or", "redo", "rescue", "retry", "return",
+    "self", "super", "then", "true", "undef", "unless", "until", "when",
+    "while", "yield"
+  ],
+  "control_keywords": [
+    "break", "case", "do", "else", "elsif", "end", "for", "if", "next", "redo",
+    "rescue", "retry", "return", "unless", "until", "while"
+  ],
+  "function_keywords": ["def"],
+  "builtin_types": [
+    "Array", "Bignum", "Class", "Complex", "FalseClass", "Float", "Hash",
+    "Integer", "NilClass", "Object", "Range", "Rational", "Regexp", "String",
+    "Struct", "Symbol", "TrueClass"
+  ],
+  "raw_strings": false,
+  "triple_strings": false,
+  "rules": [
+    {
+      "type": "span",
+      "begin": "=begin",
+      "end": "=end",
+      "kind": "comment_block",
+      "multiline": true,
+      "nested": false
+    },
+    {
+      "type": "span",
+      "begin": "#",
+      "end": "\n",
+      "kind": "comment_line",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "\"",
+      "end": "\"",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "'",
+      "end": "'",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "pattern",
+      "prefix": "@",
+      "body": "ident",
+      "kind": "variable_name"
+    },
+    {
+      "type": "pattern",
+      "prefix": "$",
+      "body": "ident",
+      "kind": "variable_name"
+    },
+    {
+      "type": "pattern",
+      "body": "digits",
+      "kind": "number_literal"
+    }
+  ]
+}
