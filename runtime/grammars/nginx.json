@@ -1,0 +1,47 @@
+{
+  "name": "nginx",
+  "file_types": ["nginx.conf", ".nginx"],
+  "line_comment": "#",
+  "block_comment": null,
+  "keywords": [
+    "http", "server", "location", "listen", "server_name", "root", "index",
+    "error_page", "client_max_body_size", "proxy_pass", "proxy_set_header",
+    "rewrite", "return", "if", "include", "types", "default_type", "access_log",
+    "error_log", "gzip", "upstream", "client_body_timeout", "client_header_timeout",
+    "keepalive_timeout", "sendfile", "tcp_nodelay", "tcp_nopush"
+  ],
+  "control_keywords": [
+    "if", "break", "continue", "return"
+  ],
+  "function_keywords": [],
+  "builtin_types": [],
+  "raw_strings": false,
+  "triple_strings": false,
+  "rules": [
+    {
+      "type": "span",
+      "begin": "#",
+      "end": "\n",
+      "kind": "comment_line",
+      "multiline": false
+    },
+    {
+      "type": "pattern",
+      "body": "ident",
+      "kind": "keyword"
+    },
+    {
+      "type": "span",
+      "begin": "\"",
+      "end": "\"",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "pattern",
+      "body": "digits",
+      "kind": "number_literal"
+    }
+  ]
+}
