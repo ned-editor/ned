@@ -1,0 +1,60 @@
+{
+  "name": "elixir",
+  "file_types": ["ex", "exs"],
+  "line_comment": "#",
+  "block_comment": null,
+  "keywords": [
+    "after", "and", "case", "cond", "def", "defdelegate", "defimpl", "defmacro",
+    "defmodule", "defp", "defprotocol", "defstruct", "do", "else", "end",
+    "false", "fn", "for", "if", "import", "in", "nil", "not", "or", "raise",
+    "receive", "require", "rescue", "return", "super", "then", "true", "try",
+    "unless", "until", "use", "when", "with"
+  ],
+  "control_keywords": [
+    "case", "cond", "do", "else", "end", "for", "if", "unless", "until", "when",
+    "with"
+  ],
+  "function_keywords": ["def", "defp"],
+  "builtin_types": [
+    "atom", "boolean", "float", "function", "integer", "list", "map", "nil",
+    "pid", "port", "reference", "tuple", "bitstring"
+  ],
+  "raw_strings": false,
+  "triple_strings": false,
+  "rules": [
+    {
+      "type": "span",
+      "begin": "#",
+      "end": "\n",
+      "kind": "comment_line",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "\"",
+      "end": "\"",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "'",
+      "end": "'",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "pattern",
+      "prefix": "@",
+      "body": "ident",
+      "kind": "attribute"
+    },
+    {
+      "type": "pattern",
+      "body": "digits",
+      "kind": "number_literal"
+    }
+  ]
+}
