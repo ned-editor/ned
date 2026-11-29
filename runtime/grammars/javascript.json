@@ -1,0 +1,77 @@
+{
+  "name": "javascript",
+  "file_types": ["js", "mjs", "cjs"],
+  "line_comment": "//",
+  "block_comment": ["/*", "*/"],
+  "keywords": [
+    "break", "case", "catch", "class", "const", "continue", "debugger",
+    "default", "delete", "do", "else", "export", "extends", "finally", "for",
+    "function", "if", "import", "in", "instanceof", "let", "new", "return",
+    "super", "switch", "this", "throw", "try", "typeof", "var", "void",
+    "while", "with", "yield"
+  ],
+  "control_keywords": [
+    "break", "case", "continue", "default", "do", "else", "finally", "for",
+    "if", "return", "switch", "throw", "try", "while"
+  ],
+  "function_keywords": ["function"],
+  "builtin_types": [
+    "Array", "Boolean", "Date", "Error", "Function", "JSON", "Map", "Math",
+    "Number", "Object", "Promise", "RegExp", "Set", "String", "Symbol",
+    "TypedArray", "WeakMap", "WeakSet"
+  ],
+  "raw_strings": false,
+  "triple_strings": false,
+  "rules": [
+    {
+      "type": "span",
+      "begin": "/*",
+      "end": "*/",
+      "kind": "comment_block",
+      "multiline": true,
+      "nested": false
+    },
+    {
+      "type": "span",
+      "begin": "//",
+      "end": "\n",
+      "kind": "comment_line",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "`",
+      "end": "`",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": true
+    },
+    {
+      "type": "span",
+      "begin": "\"",
+      "end": "\"",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "'",
+      "end": "'",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "pattern",
+      "prefix": "@",
+      "body": "ident",
+      "kind": "attribute"
+    },
+    {
+      "type": "pattern",
+      "body": "digits",
+      "kind": "number_literal"
+    }
+  ]
+}
