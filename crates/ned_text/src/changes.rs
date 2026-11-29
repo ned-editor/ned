@@ -118,6 +118,19 @@ impl change_set {
         }
     }
 
+    /// Returns the character offset of the first modification, if any.
+    #[must_use]
+    pub fn first_changed_char(&self) -> Option<usize> {
+        let mut pos = 0;
+        for op in &self.changes {
+            match op {
+                operation::retain(n) => pos += n,
+                _ => return Some(pos),
+            }
+        }
+        None
+    }
+
     /// Returns `true` if the changeset performs no text modifications.
     #[must_use]
     pub fn is_empty(&self) -> bool {
