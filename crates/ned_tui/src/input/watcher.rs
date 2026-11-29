@@ -6,9 +6,14 @@ use super::parser::{parse_csi, parse_esc, parse_key};
 use crate::prelude::Point;
 use crate::sys::Control;
 use std::cell::{Cell, RefCell};
-use std::fs;
-use std::io::{self, Read};
 use std::rc::Rc;
+
+#[cfg(unix)]
+use std::fs;
+use std::io;
+#[cfg(unix)]
+use std::io::Read;
+#[cfg(unix)]
 use yokio::io::{Interest, Mode, Watch};
 
 /// Write end of the resize notification pipe (Unix only).
@@ -46,7 +51,7 @@ pub fn query_terminal_size() -> io::Result<Point> {
     }
     #[cfg(windows)]
     {
-        use crate::sys::win::console;
+        use crate::sys::console;
         if let Ok(file) = console::open_console(true) {
             console::output::size_from_handle(&file)
         } else {
@@ -57,7 +62,8 @@ pub fn query_terminal_size() -> io::Result<Point> {
 
 /// watcher handle for terminal input events.
 pub struct InputWatcher {
-    /// Yokio watcher for terminal input readiness.
+    /// Yokio watcher for terminal input readiness (Unix only).
+    #[cfg(unix)]
     _watch: Watch,
     /// Optional yokio watcher for terminal resize signals (Unix only).
     #[cfg(unix)]
@@ -71,16 +77,16 @@ pub struct InputWatcher {
 /// Returns `io::Error` if watcher registration or file operations fail.
 #[allow(clippy::too_many_lines)]
 pub fn watch_terminal_input<A: AppEvent, F: FnMut(io::Result<Event<A>>) + 'static>(
-    control: &(impl Control + ?Sized),
-    raw_mode: bool,
+    _control: &(impl Control + ?Sized),
+    _raw_mode: bool,
     on_event: F,
 ) -> io::Result<InputWatcher> {
-    let on_event = Rc::new(RefCell::new(on_event));
+    let _on_event = Rc::new(RefCell::new(on_event));
     let initial_size = query_terminal_size().unwrap_or_default();
-    let last_size = Rc::new(Cell::new(initial_size));
+    let _last_size = Rc::new(Cell::new(initial_size));
 
     #[cfg(unix)]
-    let reader = control
+    let reader = _control
         .input()
         .try_clone()
         .or_else(|_| fs::File::open("/dev/tty"))
@@ -94,9 +100,6 @@ pub fn watch_terminal_input<A: AppEvent, F: FnMut(io::Result<Event<A>>) + 'stati
             }
         })?;
 
-    #[cfg(windows)]
-    let reader = control.input().clone();
-
     #[cfg(unix)]
     unsafe {
         use std::os::unix::io::AsRawFd;
@@ -107,58 +110,61 @@ pub fn watch_terminal_input<A: AppEvent, F: FnMut(io::Result<Event<A>>) + 'stati
         }
     }
 
-    let mut read_copy = reader.try_clone()?;
-    let mut raw_buf = [0u8; 1024];
-    let mut pending = Vec::new();
+    #[cfg(unix)]
+    let watch = {
+        let mut read_copy = reader.try_clone()?;
+        let mut raw_buf = [0u8; 1024];
+        let mut pending = Vec::new();
 
-    let on_event_input = Rc::clone(&on_event);
-    let last_size_input = Rc::clone(&last_size);
+        let on_event_input = Rc::clone(&_on_event);
+        let last_size_input = Rc::clone(&_last_size);
 
-    let watch = yokio::watcher(&reader)
-        .interest(Interest::READABLE)
-        .mode(Mode::Edge)
-        .start(move |ready| {
-            if ready.is_readable() {
-                // Check if window size changed (essential for Windows and fallback on Unix)
-                if let Ok(current_size) = query_terminal_size() {
-                    if current_size.col > 0
-                        && current_size.row > 0
-                        && current_size != last_size_input.get()
-                    {
-                        last_size_input.set(current_size);
-                        on_event_input.borrow_mut()(Ok(Event::Resize(current_size)));
+        yokio::watcher(&reader)
+            .interest(Interest::READABLE)
+            .mode(Mode::Edge)
+            .start(move |ready| {
+                if ready.is_readable() {
+                    // Check if window size changed (essential for Windows and fallback on Unix)
+                    if let Ok(current_size) = query_terminal_size() {
+                        if current_size.col > 0
+                            && current_size.row > 0
+                            && current_size != last_size_input.get()
+                        {
+                            last_size_input.set(current_size);
+                            on_event_input.borrow_mut()(Ok(Event::Resize(current_size)));
+                        }
                     }
-                }
 
-                loop {
-                    match read_copy.read(&mut raw_buf) {
-                        Ok(0) => {
-                            on_event_input.borrow_mut()(Ok(Event::InputClosed));
-                            break;
-                        }
-                        Ok(n) => {
-                            pending.extend_from_slice(&raw_buf[..n]);
-                            let mut cb = |ev| on_event_input.borrow_mut()(ev);
-                            parse_pending_buffer(&mut pending, raw_mode, &mut cb);
-                        }
-                        Err(read_err) => {
-                            if read_err.kind() == io::ErrorKind::WouldBlock {
-                                if pending.len() == 1 && pending[0] == 0x1B {
-                                    pending.clear();
-                                    on_event_input.borrow_mut()(Ok(Event::Key(
-                                        super::events::KeyCode::Esc.into(),
-                                    )));
-                                }
+                    loop {
+                        match read_copy.read(&mut raw_buf) {
+                            Ok(0) => {
+                                on_event_input.borrow_mut()(Ok(Event::InputClosed));
                                 break;
                             }
-                            on_event_input.borrow_mut()(Err(read_err));
-                            break;
+                            Ok(n) => {
+                                pending.extend_from_slice(&raw_buf[..n]);
+                                let mut cb = |ev| on_event_input.borrow_mut()(ev);
+                                parse_pending_buffer(&mut pending, _raw_mode, &mut cb);
+                            }
+                            Err(read_err) => {
+                                if read_err.kind() == io::ErrorKind::WouldBlock {
+                                    if pending.len() == 1 && pending[0] == 0x1B {
+                                        pending.clear();
+                                        on_event_input.borrow_mut()(Ok(Event::Key(
+                                            super::events::KeyCode::Esc.into(),
+                                        )));
+                                    }
+                                    break;
+                                }
+                                on_event_input.borrow_mut()(Err(read_err));
+                                break;
+                            }
                         }
                     }
                 }
-            }
-        })
-        .map_err(|e| io::Error::other(e.to_string()))?;
+            })
+            .map_err(|e| io::Error::other(e.to_string()))?
+    };
 
     #[cfg(unix)]
     let resize_watch = {
@@ -180,8 +186,8 @@ pub fn watch_terminal_input<A: AppEvent, F: FnMut(io::Result<Event<A>>) + 'stati
             }
             let resize_file = unsafe { fs::File::from_raw_fd(pipe_fds[0]) };
             let mut resize_copy = resize_file.try_clone().ok();
-            let on_event_resize = Rc::clone(&on_event);
-            let last_size_resize = Rc::clone(&last_size);
+            let on_event_resize = Rc::clone(&_on_event);
+            let last_size_resize = Rc::clone(&_last_size);
 
             yokio::watcher(&resize_file)
                 .interest(Interest::READABLE)
@@ -212,6 +218,7 @@ pub fn watch_terminal_input<A: AppEvent, F: FnMut(io::Result<Event<A>>) + 'stati
     };
 
     Ok(InputWatcher {
+        #[cfg(unix)]
         _watch: watch,
         #[cfg(unix)]
         _resize_watch: resize_watch,

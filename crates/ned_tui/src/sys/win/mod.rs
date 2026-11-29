@@ -177,12 +177,12 @@ fn reset(si: u32, so: u32, watttr: u16, i: &fs::File, o: &fs::File, ao: bool) {
     if ao {
         trace!("Reactivating primary screen {o:?}");
         console::output::switch_to_screen(o)
-            .unwrap_or_else(|e| warn!("could not activate primary screen - {e}"));
+            .unwrap_or_else(|_| { warn!("could not activate primary screen"); });
     }
     trace!("Resetting console mode for {i:?} and {o:?}");
-    console::set_console_mode(i, si).unwrap_or_else(|e| warn!("could not reset in mode - {e}"));
-    console::set_console_mode(o, so).unwrap_or_else(|e| warn!("could not reset out mode - {e}"));
-    reset_style(watttr, o).unwrap_or_else(|e| warn!("could not reset output style - {e}"))
+    console::set_console_mode(i, si).unwrap_or_else(|_| { warn!("could not reset in mode"); });
+    console::set_console_mode(o, so).unwrap_or_else(|_| { warn!("could not reset out mode"); });
+    reset_style(watttr, o).unwrap_or_else(|_| { warn!("could not reset output style"); })
 }
 fn reset_style(wattr: u16, o: &fs::File) -> io::Result<()> {
     console::output::set_console_text_attribute(o, wattr)
