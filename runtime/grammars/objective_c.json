@@ -1,0 +1,77 @@
+{
+  "name": "objective_c",
+  "file_types": ["m"],
+  "line_comment": "//",
+  "block_comment": ["/*", "*/"],
+  "keywords": [
+    "@interface", "@implementation", "@protocol", "@category", "@property",
+    "@end", "@class", "@selector", "@encode", "@synchronized", "@try", "@catch",
+    "@finally", "@throw", "@autoreleasepool", "@private", "@protected",
+    "@public", "@package", "@optional", "@required", "@dynamic", "@synthesize",
+    "@compatibility_alias", "@defs", "__bridge", "__bridge_transfer",
+    "__bridge_retained", "__strong", "__weak", "__unsafe_unretained", "__autoreleasing",
+    "BOOL", "BOOL", "YES", "NO", "nil", "Nil", "NULL", "self", "super"
+  ],
+  "control_keywords": [
+    "break", "case", "continue", "default", "do", "else", "finally", "for",
+    "if", "return", "switch", "throw", "try", "while"
+  ],
+  "function_keywords": [],
+  "builtin_types": [
+    "BOOL", "BOOL", "id", "Class", "SEL", "IMP", "NSString", "NSArray",
+    "NSDictionary", "NSSet", "NSNumber", "NSValue", "CGFloat", "CGPoint",
+    "CGSize", "CGRect", "NSRange", "NSUInteger", "NSInteger", "CGFloat"
+  ],
+  "raw_strings": false,
+  "triple_strings": false,
+  "rules": [
+    {
+      "type": "span",
+      "begin": "/*",
+      "end": "*/",
+      "kind": "comment_block",
+      "multiline": true,
+      "nested": false
+    },
+    {
+      "type": "span",
+      "begin": "//",
+      "end": "\n",
+      "kind": "comment_line",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "\"",
+      "end": "\"",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "'",
+      "end": "'",
+      "kind": "char_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "pattern",
+      "prefix": "@",
+      "body": "ident",
+      "kind": "attribute"
+    },
+    {
+      "type": "pattern",
+      "prefix": "$",
+      "body": "ident",
+      "kind": "variable_name"
+    },
+    {
+      "type": "pattern",
+      "body": "digits",
+      "kind": "number_literal"
+    }
+  ]
+}
