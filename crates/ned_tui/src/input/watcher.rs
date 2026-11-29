@@ -2,6 +2,7 @@
 //! yokio-based terminal input watcher with zero-dependency ansi tokenization.
 
 use super::events::{AppEvent, Event};
+#[cfg(unix)]
 use super::parser::{parse_csi, parse_esc, parse_key};
 use crate::prelude::Point;
 use crate::sys::Control;
@@ -227,6 +228,7 @@ pub fn watch_terminal_input<A: AppEvent, F: FnMut(io::Result<Event<A>>) + 'stati
 }
 
 /// parses pending buffer by discovering ansi boundaries and invoking callbacks.
+#[cfg(unix)]
 fn parse_pending_buffer<A: AppEvent, F: FnMut(io::Result<Event<A>>)>(
     buffer: &mut Vec<u8>,
     raw_mode: bool,

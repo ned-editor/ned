@@ -104,8 +104,7 @@ fn probe_provider() -> provider_kind {
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status()
-            .map(|s| s.success())
-            .unwrap_or(false)
+            .map_or(false, |s| s.success())
         {
             return provider_kind::windows_powershell;
         }
