@@ -291,9 +291,8 @@ fn parse_pending_buffer<A: AppEvent, F: FnMut(io::Result<Event<A>>)>(
             match std::str::from_utf8(text_slice) {
                 Ok(s) => {
                     for c in s.chars() {
-                        if let Ok(Some(ev)) = parse_key::<A>(c, raw_mode) {
-                            on_event(Ok(ev));
-                        }
+                        let ev = parse_key::<A>(c, raw_mode);
+                        on_event(Ok(ev));
                     }
                     buffer.drain(..text_end);
                 }
@@ -302,9 +301,8 @@ fn parse_pending_buffer<A: AppEvent, F: FnMut(io::Result<Event<A>>)>(
                     if valid_up_to > 0 {
                         if let Ok(s) = std::str::from_utf8(&text_slice[..valid_up_to]) {
                             for c in s.chars() {
-                                if let Ok(Some(ev)) = parse_key::<A>(c, raw_mode) {
-                                    on_event(Ok(ev));
-                                }
+                                let ev = parse_key::<A>(c, raw_mode);
+                                on_event(Ok(ev));
                             }
                         }
                         buffer.drain(..valid_up_to);

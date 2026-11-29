@@ -221,8 +221,12 @@ fn same_ansi() {
             _ => {}
         }
         assert_eq!(
-            Color::ansi(i as u8).to_24b(),
-            ((c >> 16) as u8, (c >> 8) as u8, c as u8,),
+            Color::ansi(u8::try_from(i).expect("index < 16 fits in u8")).to_24b(),
+            (
+                u8::try_from((c >> 16) & 0xff).expect("red byte fits in u8"),
+                u8::try_from((c >> 8) & 0xff).expect("green byte fits in u8"),
+                u8::try_from(c & 0xff).expect("blue byte fits in u8"),
+            ),
             "for {i} - {c:06X}"
         );
     }
@@ -265,6 +269,6 @@ fn test_rgb_to_4bs() {
 
 #[test]
 fn explore() {
-    assert_eq!((0xab_cd_ef >> 16) as u8, 0xab);
-    assert_eq!((0xab_cd_ef >> 8) as u8, 0xcd);
+    assert_eq!(u8::try_from((0xab_cd_ef >> 16) & 0xff).expect("byte fits in u8"), 0xab);
+    assert_eq!(u8::try_from((0xab_cd_ef >> 8) & 0xff).expect("byte fits in u8"), 0xcd);
 }

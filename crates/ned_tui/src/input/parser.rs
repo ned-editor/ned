@@ -53,11 +53,11 @@ pub(crate) fn parse_esc<A: AppEvent>(buffer: &[u8], raw_mode: bool) -> Result<Op
         [0x1B, ..] => {
             return parse_utf8_char(&buffer[1..])?
                 .map(|c| {
-                    let mut key = parse_key(c, raw_mode)?;
-                    if let Some(Event::Key(key)) = &mut key {
+                    let mut key = parse_key(c, raw_mode);
+                    if let Event::Key(key) = &mut key {
                         key.modifiers.insert(KeyModifier::Alt);
                     }
-                    Ok(key)
+                    Ok(Some(key))
                 })
                 .transpose()
                 .map(std::option::Option::flatten);
@@ -68,13 +68,10 @@ pub(crate) fn parse_esc<A: AppEvent>(buffer: &[u8], raw_mode: bool) -> Result<Op
 
 /// Parses a single character key event (non-ESC sequence).
 ///
-/// Returns `Ok(None)` if more bytes are needed, `Ok(Some(event))` if a complete
-/// event was parsed, or `Err` if the input is invalid.
-///
-/// The `Result` wrapper is retained for consistency with other parser functions
-/// that can return errors.
-pub(crate) fn parse_key<A: AppEvent>(key: char, raw_mode: bool) -> Result<Option<Event<A>>> {
-    Ok(Some(Event::Key(match key {
+/// Returns `None` if more bytes are needed, `Some(event)` if a complete
+/// event was parsed.
+pub(crate) fn parse_key<A: AppEvent>(key: char, raw_mode: bool) -> Event<A> {
+    Event::Key(match key {
         '\r' => KeyCode::Enter.into(),
         // Issue #371: \n = 0xA, which is also the keycode for Ctrl+J. The only reason we get
         // newlines as input is because the terminal converts \r into \n for us. When we
@@ -93,7 +90,7 @@ pub(crate) fn parse_key<A: AppEvent>(key: char, raw_mode: bool) -> Result<Option
         ),
         '\0' => KeyEvent::new(KeyCode::Char(' '), Some(KeyModifier::Control)),
         _ => KeyCode::Char(key).into(),
-    })))
+    })
 }
 
 /// Parses a CSI (Control Sequence Introducer) escape sequence starting with ESC [.
@@ -147,7 +144,7 @@ pub(crate) fn parse_csi<A: AppEvent>(buffer: &[u8], raw_mode: bool) -> Result<Op
                 return Ok(None);
             }
             if buffer.starts_with(b"\x1B[200~") {
-                return parse_csi_bracketed_paste(buffer);
+                return Ok(parse_csi_bracketed_paste(buffer));
             }
             match last_byte {
                 b'M' => return parse_csi_rxvt_mouse(buffer),
@@ -699,17 +696,16 @@ fn parse_cb(cb: u8) -> Result<(MouseEventKind, KeyModifiers)> {
 
 /// Parses a CSI bracketed paste sequence (ESC [ 200 ~ ... ESC [ 201 ~).
 ///
-/// The `Result` wrapper is retained for consistency with other parser functions
-/// that can return errors.
-pub(crate) fn parse_csi_bracketed_paste<A: AppEvent>(buffer: &[u8]) -> Result<Option<Event<A>>> {
+/// Returns `None` if the paste sequence is incomplete, `Some(event)` if complete.
+pub(crate) fn parse_csi_bracketed_paste<A: AppEvent>(buffer: &[u8]) -> Option<Event<A>> {
     // ESC [ 2 0 0 ~ pasted text ESC 2 0 1 ~
     assert!(buffer.starts_with(b"\x1B[200~"));
 
     if buffer.ends_with(b"\x1b[201~") {
         let paste = String::from_utf8_lossy(&buffer[6..buffer.len() - 6]).to_string();
-        Ok(Some(Event::Paste(paste)))
+        Some(Event::Paste(paste))
     } else {
-        Ok(None)
+        None
     }
 }
 
@@ -874,19 +870,19 @@ mod tests {
         // parse_utf8_char
         assert_eq!(parse_utf8_char("Ž".as_bytes()).unwrap(), Some('Ž'));
         assert_eq!(
-            parse_key::<()>('Ž', false).unwrap(),
-            Some(Event::Key(KeyEvent::new(
+            parse_key::<()>('Ž', false),
+            Event::Key(KeyEvent::new(
                 KeyCode::Char('Ž'),
                 Some(KeyModifier::Shift)
-            ))),
+            )),
         );
     }
 
     #[test]
     fn test_parse_key_control_char() {
         assert_eq!(
-            parse_key::<()>('\t', false).unwrap(),
-            Some(Event::Key(KeyCode::Tab.into())),
+            parse_key::<()>('\t', false),
+            Event::Key(KeyCode::Tab.into()),
         );
     }
 
@@ -1076,22 +1072,22 @@ mod tests {
     #[test]
     fn test_parse_char_event_lowercase() {
         assert_eq!(
-            parse_key::<()>('c', false).unwrap(),
-            Some(Event::Key(KeyEvent::new(
+            parse_key::<()>('c', false),
+            Event::Key(KeyEvent::new(
                 KeyCode::Char('c'),
                 KeyModifiers::default()
-            ))),
+            )),
         );
     }
 
     #[test]
     fn test_parse_char_event_uppercase() {
         assert_eq!(
-            parse_key::<()>('C', false).unwrap(),
-            Some(Event::Key(KeyEvent::new(
+            parse_key::<()>('C', false),
+            Event::Key(KeyEvent::new(
                 KeyCode::Char('C'),
                 Some(KeyModifier::Shift)
-            ))),
+            )),
         );
     }
 
