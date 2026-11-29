@@ -1,0 +1,62 @@
+{
+  "name": "r",
+  "file_types": ["r", "R"],
+  "line_comment": "#",
+  "block_comment": null,
+  "keywords": [
+    "break", "else", "false", "for", "function", "if", "in", "next", "NULL",
+    "repeat", "return", "TRUE", "while"
+  ],
+  "control_keywords": [
+    "break", "else", "for", "if", "next", "repeat", "return", "while"
+  ],
+  "function_keywords": ["function"],
+  "builtin_types": [
+    "character", "complex", "double", "integer", "logical", "list", "matrix",
+    "numeric", "vector", "data.frame"
+  ],
+  "raw_strings": false,
+  "triple_strings": false,
+  "rules": [
+    {
+      "type": "span",
+      "begin": "#",
+      "end": "\n",
+      "kind": "comment_line",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "\"",
+      "end": "\"",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "'",
+      "end": "'",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "pattern",
+      "prefix": "<-",
+      "body": "ident",
+      "kind": "variable_name"
+    },
+    {
+      "type": "pattern",
+      "prefix": "=",
+      "body": "ident",
+      "kind": "variable_name"
+    },
+    {
+      "type": "pattern",
+      "body": "digits",
+      "kind": "number_literal"
+    }
+  ]
+}
