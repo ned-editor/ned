@@ -98,12 +98,10 @@ pub enum ast {
 
 /// Parses regular expression string into an AST.
 pub struct pattern_parser<'a> {
-    /// Characters of the pattern being parsed.
-    chars: Vec<char>,
-    /// Current parse position into `chars`.
-    pos: usize,
-    /// Phantom marker tying the parser to the input lifetime.
-    _marker: std::marker::PhantomData<&'a str>,
+    /// Pattern string being parsed.
+    pattern: &'a str,
+    /// Current byte offset into `pattern`.
+    byte_offset: usize,
 }
 
 impl<'a> pattern_parser<'a> {
@@ -111,9 +109,8 @@ impl<'a> pattern_parser<'a> {
     #[must_use]
     pub fn new(pattern: &'a str) -> Self {
         Self {
-            chars: pattern.chars().collect(),
-            pos: 0,
-            _marker: std::marker::PhantomData,
+            pattern,
+            byte_offset: 0,
         }
     }
 
@@ -125,8 +122,8 @@ impl<'a> pattern_parser<'a> {
     /// unexpected end, invalid quantifier/escape, etc.).
     pub fn parse(&mut self) -> Result<ast, regex_error> {
         let node = self.parse_alternation()?;
-        if self.pos < self.chars.len() {
-            if self.chars[self.pos] == ')' {
+        if self.byte_offset < self.pattern.len() {
+            if self.peek() == Some(')') {
                 return Err(regex_error::unclosed_group);
             }
             return Err(regex_error::pattern_too_complex);
@@ -136,18 +133,14 @@ impl<'a> pattern_parser<'a> {
 
     /// Returns the next character without advancing the position.
     fn peek(&self) -> Option<char> {
-        self.chars.get(self.pos).copied()
+        self.pattern[self.byte_offset..].chars().next()
     }
 
     /// Consumes and returns the next character, or `None` at end of input.
     fn next(&mut self) -> Option<char> {
-        if self.pos < self.chars.len() {
-            let c = self.chars[self.pos];
-            self.pos += 1;
-            Some(c)
-        } else {
-            None
-        }
+        let c = self.pattern[self.byte_offset..].chars().next()?;
+        self.byte_offset += c.len_utf8();
+        Some(c)
     }
 
     /// Parses a top-level alternation: `concat ('|' concat)*`.
@@ -260,7 +253,7 @@ impl<'a> pattern_parser<'a> {
     fn try_parse_range_quantifier(
         &mut self,
     ) -> Result<Option<(usize, Option<usize>)>, regex_error> {
-        let saved_pos = self.pos;
+        let saved_pos = self.byte_offset;
         self.next(); // consume '{'
 
         let mut min_str = String::new();
@@ -274,12 +267,12 @@ impl<'a> pattern_parser<'a> {
         }
 
         if min_str.is_empty() {
-            self.pos = saved_pos;
+            self.byte_offset = saved_pos;
             return Ok(None);
         }
 
         let Ok(min) = min_str.parse::<usize>() else {
-            self.pos = saved_pos;
+            self.byte_offset = saved_pos;
             return Ok(None);
         };
 
@@ -315,7 +308,7 @@ impl<'a> pattern_parser<'a> {
             }
         }
 
-        self.pos = saved_pos;
+        self.byte_offset = saved_pos;
         Ok(None)
     }
 
@@ -463,7 +456,7 @@ impl<'a> pattern_parser<'a> {
             };
 
             if self.peek() == Some('-') {
-                let saved = self.pos;
+                let saved = self.byte_offset;
                 self.next(); // consume '-'
                 if let Some(next_c) = self.peek() {
                     if next_c != ']' {
@@ -491,7 +484,7 @@ impl<'a> pattern_parser<'a> {
                         continue;
                     }
                 }
-                self.pos = saved;
+                self.byte_offset = saved;
             }
 
             ranges.push((actual_char, actual_char));
