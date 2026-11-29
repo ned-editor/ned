@@ -22,11 +22,14 @@ jobs:
       - name: Verify tag version matches Cargo.toml
         run: |
           TAG_VER="${GITHUB_REF_NAME#v}"
+          # Strip pre-release suffix so v0.1.0-experimental matches Cargo.toml 0.1.0
+          TAG_BASE_VER="${TAG_VER%%-*}"
           CARGO_VER=$(sed -n 's/^version = "\(.*\)".*/\1/p' Cargo.toml | head -n1)
-          echo "tag version: $TAG_VER"
-          echo "cargo version: $CARGO_VER"
-          if [ "$TAG_VER" != "$CARGO_VER" ]; then
-            echo "::error::Tag version '$TAG_VER' does not match Cargo.toml version '$CARGO_VER'"
+          CARGO_BASE_VER="${CARGO_VER%%-*}"
+          echo "tag version: $TAG_VER (base: $TAG_BASE_VER)"
+          echo "cargo version: $CARGO_VER (base: $CARGO_BASE_VER)"
+          if [ "$TAG_BASE_VER" != "$CARGO_BASE_VER" ]; then
+            echo "::error::Tag base version '$TAG_BASE_VER' does not match Cargo.toml base version '$CARGO_BASE_VER'"
             exit 1
           fi
 
