@@ -71,6 +71,10 @@ pub enum inst {
 }
 
 /// Compiled NFA program containing sequential bytecode instructions.
+///
+/// The boolean fields are distinct, independently meaningful configuration flags.
+/// Grouping them into an options struct would add indirection without clarity.
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Clone, Debug)]
 pub struct nfa_program {
     /// Linear sequence of NFA instructions.
@@ -156,7 +160,7 @@ impl pattern_compiler {
     }
 
     /// Recursively collects leading literal characters from the AST.
-    /// Stops at the first non-literal node (quantifier, alternation, anchor, char_class, any_char, etc.).
+    /// Stops at the first non-literal node (`quantifier`, `alternation`, `anchor`, `char_class`, `any_char`, etc.).
     fn collect_leading_literals(node: &ast, prefix: &mut String) {
         match node {
             ast::literal(c) => {
@@ -188,7 +192,7 @@ impl pattern_compiler {
     /// Returns true if `node` is anchored to the start of the input.
     fn check_anchored_start(node: &ast) -> bool {
         match node {
-            ast::anchor(anchor_kind::start_line) | ast::anchor(anchor_kind::start_buffer) => true,
+            ast::anchor(anchor_kind::start_line | anchor_kind::start_buffer) => true,
             ast::concat(nodes) => nodes.first().is_some_and(Self::check_anchored_start),
             ast::group(inner) => Self::check_anchored_start(inner),
             ast::alternation(branches) => {

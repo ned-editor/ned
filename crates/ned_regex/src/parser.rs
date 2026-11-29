@@ -101,6 +101,10 @@ pub enum ast {
 }
 
 /// Parses regular expression string into an AST.
+///
+/// The boolean fields are distinct, independently meaningful configuration flags.
+/// Grouping them into an options struct would add indirection without clarity.
+#[allow(clippy::struct_excessive_bools)]
 pub struct pattern_parser<'a> {
     /// Pattern string being parsed.
     pattern: &'a str,
@@ -108,9 +112,9 @@ pub struct pattern_parser<'a> {
     byte_offset: usize,
     /// Effective case-insensitive setting (from inline flags or defaults).
     case_insensitive: bool,
-    /// Effective dot_matches_newline setting (from inline flags or defaults).
+    /// Effective `dot_matches_newline` setting (from inline flags or defaults).
     dot_matches_newline: bool,
-    /// Effective multi_line setting (from inline flags or defaults).
+    /// Effective `multi_line` setting (from inline flags or defaults).
     multi_line: bool,
     /// Whether any inline flags were parsed (to distinguish from defaults).
     has_inline_flags: bool,
@@ -136,13 +140,13 @@ impl<'a> pattern_parser<'a> {
         self.case_insensitive
     }
 
-    /// Returns the effective dot_matches_newline setting after parsing.
+    /// Returns the effective `dot_matches_newline` setting after parsing.
     #[must_use]
     pub fn dot_matches_newline(&self) -> bool {
         self.dot_matches_newline
     }
 
-    /// Returns the effective multi_line setting after parsing.
+    /// Returns the effective `multi_line` setting after parsing.
     #[must_use]
     pub fn multi_line(&self) -> bool {
         self.multi_line

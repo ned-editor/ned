@@ -266,7 +266,7 @@ pub struct regex_captures_iter<'a, 'p> {
     cursor: usize,
 }
 
-impl<'a, 'p> Iterator for regex_captures_iter<'a, 'p> {
+impl Iterator for regex_captures_iter<'_, '_> {
     type Item = regex_match;
 
     fn next(&mut self) -> Option<Self::Item> {

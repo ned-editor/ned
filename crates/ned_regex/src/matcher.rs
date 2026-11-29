@@ -68,7 +68,7 @@ struct thread {
     /// Starting byte offset of this thread's match attempt.
     start_byte: usize,
     /// Capture group start/end byte offsets.
-    /// Index 0 is reserved for the full match (set at match_success).
+    /// Index 0 is reserved for the full match (set at `match_success`).
     /// Index i (i >= 1) holds the start byte of capture group i.
     captures: Vec<Option<(usize, usize)>>,
 }
@@ -347,6 +347,10 @@ impl<'a> pattern_matcher<'a> {
 
     /// Runs NFA simulation starting at a specific byte position.
     /// Returns the first match found at or after this position.
+    ///
+    /// This is the core `PikeVM` loop; splitting it would thread `best_match`, `visited`,
+    /// `gen`, and the thread vectors through many helpers without improving clarity.
+    #[allow(clippy::too_many_lines)]
     fn run_nfa_at(&self, haystack: &str, start_byte: usize) -> Option<regex_match> {
         let mut curr_threads = Vec::with_capacity(32);
         let mut next_threads = Vec::with_capacity(32);
