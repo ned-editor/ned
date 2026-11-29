@@ -1,0 +1,69 @@
+{
+  "name": "c",
+  "file_types": ["c", "h"],
+  "line_comment": "//",
+  "block_comment": ["/*", "*/"],
+  "keywords": [
+    "auto", "break", "case", "char", "const", "continue", "default", "do",
+    "double", "else", "enum", "extern", "float", "for", "goto", "if",
+    "inline", "int", "long", "register", "restrict", "return", "short",
+    "signed", "sizeof", "static", "struct", "switch", "typedef", "union",
+    "unsigned", "void", "volatile", "while"
+  ],
+  "control_keywords": [
+    "break", "case", "continue", "default", "do", "else", "for", "goto",
+    "if", "return", "switch", "while"
+  ],
+  "function_keywords": [],
+  "builtin_types": [
+    "char", "double", "float", "int", "long", "short", "signed", "unsigned",
+    "void", "size_t", "ptrdiff_t"
+  ],
+  "raw_strings": false,
+  "triple_strings": false,
+  "rules": [
+    {
+      "type": "span",
+      "begin": "/*",
+      "end": "*/",
+      "kind": "comment_block",
+      "multiline": true,
+      "nested": false
+    },
+    {
+      "type": "span",
+      "begin": "//",
+      "end": "\n",
+      "kind": "comment_line",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "\"",
+      "end": "\"",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "'",
+      "end": "'",
+      "kind": "char_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "#",
+      "end": "\n",
+      "kind": "attribute",
+      "multiline": false
+    },
+    {
+      "type": "pattern",
+      "body": "digits",
+      "kind": "number_literal"
+    }
+  ]
+}
