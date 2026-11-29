@@ -302,8 +302,8 @@ pub fn execute_command(ed: &mut editor, cmd_str: &str) {
                 match theme::load(&name) {
                     Ok(loaded) => {
                         ed.config.theme = loaded;
-                        ed.config.editor.theme = name.clone();
                         ed.status_message = Some(format!("theme set to {name}"));
+                        ed.config.editor.theme = name;
                     }
                     Err(e) => {
                         ed.status_message = Some(format!("failed to load theme '{name}': {e}"));
