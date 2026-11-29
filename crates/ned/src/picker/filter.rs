@@ -6,7 +6,7 @@ use ned_fuzz::fuzzy_matcher;
 #[must_use]
 pub fn filter_candidates(query: &str, items: &[String]) -> Vec<usize> {
     let matcher = fuzzy_matcher::default();
-    let ranked = matcher.filter_and_rank(query, items, |s| s.as_str());
+    let ranked = matcher.filter_and_rank(query, items, |s| s.as_str(), 500);
     ranked.into_iter().map(|(idx, _)| idx).collect()
 }
 

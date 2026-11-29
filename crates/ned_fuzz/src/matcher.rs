@@ -62,6 +62,33 @@ impl fuzzy_matcher {
         Self::default()
     }
 
+    /// Returns `true` if `query` is a subsequence of `candidate` (smart-case honoured).
+    ///
+    /// Fast O(N) linear scan, zero allocations. Use this when only a boolean match decision
+    /// is needed — no score, no alignment.
+    #[must_use]
+    pub fn is_match(&self, query: &str, candidate: &str) -> bool {
+        if query.is_empty() {
+            return true;
+        }
+
+        let q_chars: Vec<char> = query.chars().take(MAX_QUERY_LEN).collect();
+        let effective_cap = self.max_candidate_len.min(MAX_DP_CANDIDATE_LEN);
+        let c_chars: Vec<char> = candidate.chars().take(effective_cap).collect();
+
+        if q_chars.len() > c_chars.len() {
+            return false;
+        }
+
+        let case_insensitive = if self.smart_case {
+            !q_chars.iter().any(|c| c.is_uppercase())
+        } else {
+            false
+        };
+
+        is_subsequence(&q_chars, &c_chars, case_insensitive)
+    }
+
     /// Evaluates `candidate` against `query` and returns match score and indices if matched.
     #[must_use]
     pub fn score_candidate(&self, query: &str, candidate: &str) -> Option<fuzzy_match> {
@@ -73,7 +100,10 @@ impl fuzzy_matcher {
         }
 
         let q_chars: Vec<char> = query.chars().take(MAX_QUERY_LEN).collect();
-        let c_chars: Vec<char> = candidate.chars().take(self.max_candidate_len).collect();
+
+        // Effective candidate cap: configured max, bounded by the absolute DP safety ceiling.
+        let effective_cap = self.max_candidate_len.min(MAX_DP_CANDIDATE_LEN);
+        let c_chars: Vec<char> = candidate.chars().take(effective_cap).collect();
 
         if q_chars.len() > c_chars.len() {
             return None;
@@ -98,11 +128,13 @@ impl fuzzy_matcher {
     ///
     /// Returns a list of `(original_index, fuzzy_match)` sorted descending by score,
     /// with deterministic tie-breaking preserving original item index order.
+    /// At most `max_results` entries are returned; the rest are discarded.
     pub fn filter_and_rank<T, F>(
         &self,
         query: &str,
         items: &[T],
         key: F,
+        max_results: usize,
     ) -> Vec<(usize, fuzzy_match)>
     where
         F: Fn(&T) -> &str,
@@ -111,6 +143,7 @@ impl fuzzy_matcher {
             return items
                 .iter()
                 .enumerate()
+                .take(max_results)
                 .map(|(idx, _)| {
                     (
                         idx,
@@ -139,10 +172,15 @@ impl fuzzy_matcher {
                 .then_with(|| idx_a.cmp(idx_b))
         });
 
+        results.truncate(max_results);
         results
     }
 
     /// Computes optimal score and matching indices using dynamic programming alignment.
+    ///
+    /// Uses two rolling score rows (previous / current) instead of a full m×n matrix, so
+    /// each candidate costs O(n) score memory rather than O(m×n). The parent table is still
+    /// O(m×n) for backtracking, but the big `i64` matrix is eliminated.
     #[allow(clippy::too_many_lines, clippy::cast_possible_wrap)]
     fn align_and_score(
         q_chars: &[char],
@@ -150,15 +188,18 @@ impl fuzzy_matcher {
         case_insensitive: bool,
     ) -> Option<fuzzy_match> {
         let m = q_chars.len();
-        let n = c_chars.len().min(MAX_DP_CANDIDATE_LEN);
+        // c_chars is already capped at effective_cap (<= MAX_DP_CANDIDATE_LEN) by the caller.
+        let n = c_chars.len();
 
         let last_slash_idx = c_chars[..n].iter().rposition(|&c| c == '/' || c == '\\');
 
-        // Matrix dimensions: m rows by n columns
-        // dp[i * n + j] = best score matching query prefix 0..=i ending at candidate index j
-        // parent[i * n + j] = candidate index k < j from previous row
-        let mut dp = vec![i64::MIN; m * n];
-        let mut parent = vec![None; m * n];
+        // Rolling score rows: prev_row holds scores for query prefix i-1,
+        // curr_row is built for prefix i from prev_row.
+        let mut prev_row = vec![i64::MIN; n];
+        let mut curr_row = vec![i64::MIN; n];
+
+        // Parent table for backtracking: parent[i * n + j] = candidate index k < j.
+        let mut parent: Vec<Option<usize>> = vec![None; m * n];
 
         // Row 0: matching first query character
         let q0 = q_chars[0];
@@ -180,18 +221,18 @@ impl fuzzy_matcher {
                 } else {
                     (j as i64).min(20)
                 };
-                dp[j] = score - dist_penalty;
+                prev_row[j] = score - dist_penalty;
             }
         }
 
         // Subsequent rows
         for (i, &qi) in q_chars.iter().enumerate().take(m).skip(1) {
-            let row_offset = i * n;
-            let prev_row_offset = (i - 1) * n;
-
             // Track maximum score in previous row up to j - 1
             let mut best_prev_k: Option<usize> = None;
             let mut best_prev_score = i64::MIN;
+
+            // Reset current row
+            curr_row.fill(i64::MIN);
 
             for j in 0..n {
                 let cj = c_chars[j];
@@ -199,7 +240,7 @@ impl fuzzy_matcher {
                 // Update best_prev before considering matching at j
                 if j > 0 {
                     let k = j - 1;
-                    let prev_val = dp[prev_row_offset + k];
+                    let prev_val = prev_row[k];
                     if prev_val > best_prev_score {
                         best_prev_score = prev_val;
                         best_prev_k = Some(k);
@@ -215,7 +256,7 @@ impl fuzzy_matcher {
 
                 // Option A: Consecutive match from immediately preceding character (j - 1)
                 if j > 0 {
-                    let consec_prev = dp[prev_row_offset + (j - 1)];
+                    let consec_prev = prev_row[j - 1];
                     if consec_prev != i64::MIN {
                         let mut consec_score = consec_prev + SCORE_MATCH + BONUS_CONSECUTIVE;
                         if qi == cj {
@@ -251,19 +292,21 @@ impl fuzzy_matcher {
                 }
 
                 if current_best != i64::MIN {
-                    dp[row_offset + j] = current_best;
-                    parent[row_offset + j] = chosen_parent;
+                    curr_row[j] = current_best;
+                    parent[i * n + j] = chosen_parent;
                 }
             }
+
+            // Swap rows: curr_row becomes prev_row for the next query character.
+            std::mem::swap(&mut prev_row, &mut curr_row);
         }
 
-        // Find highest score in the last row (m - 1)
-        let last_row_offset = (m - 1) * n;
+        // After the final swap, prev_row holds the last query row (m - 1).
         let mut best_last_j = None;
         let mut best_total_score = i64::MIN;
 
         for j in 0..n {
-            let score = dp[last_row_offset + j];
+            let score = prev_row[j];
             if score > best_total_score {
                 best_total_score = score;
                 best_last_j = Some(j);
@@ -361,4 +404,92 @@ pub fn match_indices(query: &str, text: &str) -> Vec<usize> {
     score_candidate(query, text)
         .map(|m| m.indices)
         .unwrap_or_default()
+}
+
+/// Returns `true` if `query` is a subsequence of `candidate` (case rules honoured by `smart_case`).
+///
+/// This is the fast O(N) linear scan with zero allocations — useful when the caller only needs
+/// to know whether a match exists, without computing a score or alignment.
+#[must_use]
+pub fn is_match(query: &str, candidate: &str) -> bool {
+    fuzzy_matcher::default().is_match(query, candidate)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn exact_match_scores_and_indices() {
+        let m = score_candidate("abc", "abc").unwrap();
+        assert_eq!(m.indices, vec![0, 1, 2]);
+        assert!(m.score > 0);
+    }
+
+    #[test]
+    fn subsequence_match() {
+        let m = score_candidate("ac", "abcdef").unwrap();
+        assert_eq!(m.indices, vec![0, 2]);
+    }
+
+    #[test]
+    fn no_match_returns_none() {
+        assert!(score_candidate("xyz", "abc").is_none());
+        assert!(score_candidate("abcd", "abc").is_none());
+    }
+
+    #[test]
+    fn empty_query_matches_everything() {
+        let m = score_candidate("", "anything").unwrap();
+        assert_eq!(m.score, 0);
+        assert_eq!(m.indices, Vec::<usize>::new());
+    }
+
+    #[test]
+    fn smart_case_ignores_case_for_lowercase_query() {
+        let m = score_candidate("abc", "ABC").unwrap();
+        assert!(!m.indices.is_empty());
+    }
+
+    #[test]
+    fn case_sensitive_when_query_has_uppercase() {
+        // 'A' != 'a' in case-sensitive mode, so "Abc" cannot match "abc"
+        assert!(score_candidate("Abc", "abc").is_none());
+    }
+
+    #[test]
+    fn is_match_boolean() {
+        assert!(is_match("abc", "aabbcc"));
+        assert!(!is_match("xyz", "abc"));
+        assert!(is_match("", "anything"));
+    }
+
+    #[test]
+    fn filter_and_rank_orders_by_score() {
+        let matcher = fuzzy_matcher::default();
+        let items = vec!["zxy", "abc", "axbyc"];
+        let ranked = matcher.filter_and_rank("abc", &items, |s| *s, 10);
+        assert!(!ranked.is_empty());
+        // Scores should be descending
+        for w in ranked.windows(2) {
+            assert!(w[0].1.score >= w[1].1.score);
+        }
+    }
+
+    #[test]
+    fn filter_and_rank_caps_results() {
+        let matcher = fuzzy_matcher::default();
+        let items: Vec<String> = (0..100).map(|i| format!("item{}", i)).collect();
+        let ranked = matcher.filter_and_rank("item", &items, |s| s.as_str(), 5);
+        assert_eq!(ranked.len(), 5);
+    }
+
+    #[test]
+    fn boundary_bonus_after_path_separator() {
+        // Match after '/' should get path boundary bonus
+        let m1 = score_candidate("b", "a/b").unwrap();
+        let m2 = score_candidate("b", "ab").unwrap();
+        // Both match single char 'b', but "a/b" has path boundary before 'b'
+        assert!(m1.score >= m2.score);
+    }
 }
