@@ -1,0 +1,65 @@
+{
+  "name": "bash",
+  "file_types": ["sh", "bash"],
+  "line_comment": "#",
+  "block_comment": null,
+  "keywords": [
+    "if", "then", "else", "elif", "fi", "case", "esac", "for", "while",
+    "until", "do", "done", "in", "function", "return", "exit", "break",
+    "continue", "shift", "set", "unset", "export", "local", "readonly",
+    "declare", "typeset", "autoload", "source", "eval", "exec", "command"
+  ],
+  "control_keywords": [
+    "if", "then", "else", "elif", "fi", "for", "while", "until", "do",
+    "done", "case", "esac"
+  ],
+  "function_keywords": ["function"],
+  "builtin_types": [
+    "array", "declare", "integer", "readonly", "string"
+  ],
+  "raw_strings": false,
+  "triple_strings": false,
+  "rules": [
+    {
+      "type": "span",
+      "begin": "#",
+      "end": "\n",
+      "kind": "comment_line",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "\"",
+      "end": "\"",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "'",
+      "end": "'",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "`",
+      "end": "`",
+      "kind": "string_literal",
+      "multiline": false
+    },
+    {
+      "type": "pattern",
+      "prefix": "$",
+      "body": "ident",
+      "kind": "variable_name"
+    },
+    {
+      "type": "pattern",
+      "body": "digits",
+      "kind": "number_literal"
+    }
+  ]
+}
