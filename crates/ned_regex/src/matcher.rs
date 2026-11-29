@@ -124,9 +124,13 @@ impl<'a> pattern_matcher<'a> {
             let curr_byte = start_byte + rel_offset;
             let next_byte = curr_byte + c.len_utf8();
 
-            // If unanchored (or anchored at start_line and at a newline boundary), spawn a thread
+            // If unanchored (or anchored at start_line at an allowed boundary), spawn a thread
             let can_spawn = if self.program.is_anchored_start {
-                curr_byte == 0 || (curr_byte > 0 && haystack[..curr_byte].ends_with('\n'))
+                if self.program.multi_line {
+                    curr_byte == 0 || (curr_byte > 0 && haystack[..curr_byte].ends_with('\n'))
+                } else {
+                    curr_byte == 0
+                }
             } else {
                 true
             };
@@ -266,7 +270,11 @@ impl<'a> pattern_matcher<'a> {
         // Final evaluation at end of haystack
         let curr_byte = haystack.len();
         let can_spawn = if self.program.is_anchored_start {
-            curr_byte == 0 || (curr_byte > 0 && haystack[..curr_byte].ends_with('\n'))
+            if self.program.multi_line {
+                curr_byte == 0 || (curr_byte > 0 && haystack[..curr_byte].ends_with('\n'))
+            } else {
+                curr_byte == 0
+            }
         } else {
             true
         };
@@ -531,8 +539,11 @@ impl<'a> pattern_matcher<'a> {
                 );
             }
             inst::assert_start_line => {
-                let at_line_start =
-                    curr_byte == 0 || (curr_byte > 0 && haystack[..curr_byte].ends_with('\n'));
+                let at_line_start = if self.program.multi_line {
+                    curr_byte == 0 || (curr_byte > 0 && haystack[..curr_byte].ends_with('\n'))
+                } else {
+                    curr_byte == 0
+                };
                 if at_line_start {
                     self.add_thread(
                         thread {
@@ -549,9 +560,13 @@ impl<'a> pattern_matcher<'a> {
                 }
             }
             inst::assert_end_line => {
-                let at_line_end = curr_byte == haystack.len()
-                    || haystack[curr_byte..].starts_with('\n')
-                    || haystack[curr_byte..].starts_with("\r\n");
+                let at_line_end = if self.program.multi_line {
+                    curr_byte == haystack.len()
+                        || haystack[curr_byte..].starts_with('\n')
+                        || haystack[curr_byte..].starts_with("\r\n")
+                } else {
+                    curr_byte == haystack.len()
+                };
                 if at_line_end {
                     self.add_thread(
                         thread {

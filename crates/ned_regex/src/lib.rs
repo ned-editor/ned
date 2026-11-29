@@ -32,7 +32,7 @@ impl regex {
     ///
     /// Returns a `regex_error` if `pattern` is malformed.
     pub fn new(pattern: &str) -> Result<Self, regex_error> {
-        Self::with_options(pattern, false)
+        Self::with_options_full(pattern, false, false, true)
     }
 
     /// Compiles `pattern` with explicit case-insensitivity option.
@@ -41,13 +41,47 @@ impl regex {
     ///
     /// Returns a `regex_error` if `pattern` is malformed.
     pub fn with_options(pattern: &str, case_insensitive: bool) -> Result<Self, regex_error> {
+        Self::with_options_full(pattern, case_insensitive, false, true)
+    }
+
+    /// Compiles `pattern` with full option control.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `regex_error` if `pattern` is malformed.
+    pub fn with_options_full(
+        pattern: &str,
+        case_insensitive: bool,
+        dot_matches_newline: bool,
+        multi_line: bool,
+    ) -> Result<Self, regex_error> {
         let mut p = pattern_parser::new(pattern);
         let ast = p.parse()?;
-        let program = pattern_compiler::compile(&ast, case_insensitive);
+        let program = pattern_compiler::compile_with_options(
+            &ast,
+            case_insensitive,
+            dot_matches_newline,
+            multi_line,
+        );
         Ok(Self {
             pattern: pattern.to_string(),
             program,
         })
+    }
+
+    /// Compiles `pattern` using smart-case heuristic with full option control:
+    /// case-insensitive unless `pattern` contains any uppercase character.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `regex_error` if `pattern` is malformed.
+    pub fn smart_case_full(
+        pattern: &str,
+        dot_matches_newline: bool,
+        multi_line: bool,
+    ) -> Result<Self, regex_error> {
+        let has_uppercase = pattern.chars().any(char::is_uppercase);
+        Self::with_options_full(pattern, !has_uppercase, dot_matches_newline, multi_line)
     }
 
     /// Compiles `pattern` using smart-case heuristic:
@@ -58,7 +92,7 @@ impl regex {
     /// Returns a `regex_error` if `pattern` is malformed.
     pub fn smart_case(pattern: &str) -> Result<Self, regex_error> {
         let has_uppercase = pattern.chars().any(char::is_uppercase);
-        Self::with_options(pattern, !has_uppercase)
+        Self::with_options_full(pattern, !has_uppercase, false, true)
     }
 
     /// Returns the original string representation of the pattern.
@@ -212,10 +246,24 @@ impl<'a> Iterator for regex_split<'a, '_> {
 }
 
 /// Builder for configuring and compiling a `regex`.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct regex_builder {
     /// Whether matching is case-insensitive.
     case_insensitive: bool,
+    /// Whether `.` matches newline characters.
+    dot_matches_newline: bool,
+    /// Whether `^` and `$` match at line boundaries.
+    multi_line: bool,
+}
+
+impl Default for regex_builder {
+    fn default() -> Self {
+        Self {
+            case_insensitive: false,
+            dot_matches_newline: false,
+            multi_line: true,
+        }
+    }
 }
 
 impl regex_builder {
@@ -234,6 +282,22 @@ impl regex_builder {
         self
     }
 
+    /// Sets whether `.` matches newline characters.
+    #[inline]
+    #[must_use]
+    pub fn dot_matches_newline(mut self, yes: bool) -> Self {
+        self.dot_matches_newline = yes;
+        self
+    }
+
+    /// Sets whether `^` and `$` match at line boundaries.
+    #[inline]
+    #[must_use]
+    pub fn multi_line(mut self, yes: bool) -> Self {
+        self.multi_line = yes;
+        self
+    }
+
     /// Compiles `pattern` with configured options.
     ///
     /// # Errors
@@ -241,6 +305,11 @@ impl regex_builder {
     /// Returns a `regex_error` if `pattern` is malformed.
     #[inline]
     pub fn build(self, pattern: &str) -> Result<regex, regex_error> {
-        regex::with_options(pattern, self.case_insensitive)
+        regex::with_options_full(
+            pattern,
+            self.case_insensitive,
+            self.dot_matches_newline,
+            self.multi_line,
+        )
     }
 }

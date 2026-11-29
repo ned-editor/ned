@@ -68,6 +68,10 @@ pub struct nfa_program {
     /// Optional literal prefix extracted from the pattern for fast searching.
     /// If present, the matcher can use fast string search to find candidate positions.
     pub literal_prefix: Option<String>,
+    /// Whether `.` matches newline characters.
+    pub dot_matches_newline: bool,
+    /// Whether `^` and `$` match at line boundaries (not just start/end of input).
+    pub multi_line: bool,
 }
 
 /// Compiles an AST into an `nfa_program`.
@@ -76,17 +80,34 @@ pub struct pattern_compiler {
     insts: Vec<inst>,
     /// Whether matching ignores casing differences.
     case_insensitive: bool,
+    /// Whether `.` matches newline characters.
+    dot_matches_newline: bool,
+    /// Whether `^` and `$` match at line boundaries.
+    multi_line: bool,
 }
 
 impl pattern_compiler {
-    /// Compiles `root` AST node into an NFA program.
+    /// Compiles `root` AST node into an NFA program with default options.
     #[must_use]
     pub fn compile(root: &ast, case_insensitive: bool) -> nfa_program {
+        Self::compile_with_options(root, case_insensitive, false, true)
+    }
+
+    /// Compiles `root` AST node into an NFA program with full option control.
+    #[must_use]
+    pub fn compile_with_options(
+        root: &ast,
+        case_insensitive: bool,
+        dot_matches_newline: bool,
+        multi_line: bool,
+    ) -> nfa_program {
         let is_anchored_start = Self::check_anchored_start(root);
         let literal_prefix = Self::extract_literal_prefix(root);
         let mut comp = Self {
             insts: Vec::new(),
             case_insensitive,
+            dot_matches_newline,
+            multi_line,
         };
 
         comp.compile_node(root);
@@ -97,6 +118,8 @@ impl pattern_compiler {
             is_anchored_start,
             case_insensitive,
             literal_prefix,
+            dot_matches_newline: comp.dot_matches_newline,
+            multi_line: comp.multi_line,
         }
     }
 
@@ -187,7 +210,7 @@ impl pattern_compiler {
             }
             ast::any_char => {
                 self.insts.push(inst::any_char {
-                    dot_matches_newline: false,
+                    dot_matches_newline: self.dot_matches_newline,
                 });
             }
             ast::anchor(kind) => match kind {
