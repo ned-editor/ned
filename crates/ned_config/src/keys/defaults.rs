@@ -226,6 +226,12 @@ pub fn default_keymaps() -> HashMap<mode, key_trie_node> {
     insert.insert("tab", action::insert_tab);
     insert.insert("backspace", action::delete_char_backward);
     insert.insert("C-w", action::delete_word_backward);
+
+    // Arrow key navigation in insert mode (move cursor without leaving insert mode)
+    insert.insert("left", action::move_char_left);
+    insert.insert("right", action::move_char_right);
+    insert.insert("up", action::move_line_up);
+    insert.insert("down", action::move_line_down);
     keymaps.insert(mode::insert, insert);
 
     // ---------------- Select mode ----------------
