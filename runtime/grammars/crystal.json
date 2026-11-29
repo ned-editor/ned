@@ -1,0 +1,83 @@
+{
+  "name": "crystal",
+  "file_types": ["cr"],
+  "line_comment": "#",
+  "block_comment": ["=begin", "=end"],
+  "keywords": [
+    "abstract", "alias", "annotation", "asm", "begin", "break", "case", "class",
+    "def", "def", "do", "else", "elsif", "end", "ensure", "enum", "extend",
+    "false", "for", "fun", "if", "include", "instance_sizeof", "lib", "macro",
+    "module", "next", "nil", "offsetof", "out", "pointerof", "private", "protected",
+    "require", "rescue", "return", "select", "self", "sizeof", "struct", "super",
+    "then", "true", "type", "typeof", "union", "unless", "until", "while", "with",
+    "yield"
+  ],
+  "control_keywords": [
+    "break", "case", "do", "else", "elsif", "end", "ensure", "for", "if", "next",
+    "rescue", "return", "unless", "until", "while", "yield"
+  ],
+  "function_keywords": ["def", "fun", "macro"],
+  "builtin_types": [
+    "Bool", "Char", "Float32", "Float64", "Int8", "Int16", "Int32", "Int64",
+    "Int128", "Nil", "String", "Symbol", "UInt8", "UInt16", "UInt32", "UInt64",
+    "UInt128", "Void"
+  ],
+  "raw_strings": true,
+  "triple_strings": false,
+  "rules": [
+    {
+      "type": "span",
+      "begin": "=begin",
+      "end": "=end",
+      "kind": "comment_block",
+      "multiline": true,
+      "nested": false
+    },
+    {
+      "type": "span",
+      "begin": "#",
+      "end": "\n",
+      "kind": "comment_line",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "\"",
+      "end": "\"",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "'",
+      "end": "'",
+      "kind": "char_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "pattern",
+      "prefix": "@",
+      "body": "ident",
+      "kind": "variable_name"
+    },
+    {
+      "type": "pattern",
+      "prefix": "@@",
+      "body": "ident",
+      "kind": "variable_name"
+    },
+    {
+      "type": "pattern",
+      "prefix": "$",
+      "body": "ident",
+      "kind": "variable_name"
+    },
+    {
+      "type": "pattern",
+      "body": "digits",
+      "kind": "number_literal"
+    }
+  ]
+}
