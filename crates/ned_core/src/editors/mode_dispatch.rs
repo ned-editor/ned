@@ -42,7 +42,11 @@ fn handle_insert_key(ed: &mut editor, ev: key_event) -> bool {
     // Insert character literal if key is a character without Ctrl/Alt modifiers
     if !ev.modifiers.ctrl && !ev.modifiers.alt {
         if let key_code::char(ch) = ev.code {
-            ed.insert_char(ch);
+            if ed.config.editor.auto_pairs {
+                crate::editors::edit_ops::insert_char_pair(ed, ch);
+            } else {
+                ed.insert_char(ch);
+            }
             return true;
         }
     }

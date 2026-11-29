@@ -2,7 +2,7 @@
 
 use ned_config::action;
 use ned_regex::regex;
-use ned_text::{change_set, prev_grapheme_boundary, range, selection};
+use ned_text::{change_set, get_pair, prev_grapheme_boundary, range, selection};
 
 use crate::editors::editor;
 
@@ -25,6 +25,62 @@ pub fn insert_char(ed: &mut editor, ch: char) {
     let mut s = String::new();
     s.push(ch);
     insert_string(ed, &s);
+}
+
+/// Inserts a character with auto-pairing support.
+///
+/// For opening delimiters (`(`, `[`, `{`, `<`), inserts the matching closer
+/// and positions the cursor between them. If the character immediately after
+/// the cursor is already the matching closer, only the opener is inserted and
+/// the cursor moves past it. For closers and non-delimiter characters, inserts
+/// normally without pairing.
+///
+/// # Panics
+///
+/// May panic if text indices are out of bounds for the document buffer.
+pub fn insert_char_pair(ed: &mut editor, ch: char) {
+    let (open, close) = get_pair(ch);
+
+    // Only auto-pair opening delimiters; closers and symmetric pairs insert normally.
+    if ch != open || open == close {
+        insert_char(ed, ch);
+        return;
+    }
+
+    let doc = ed.active_doc_mut();
+    let cursor_char = doc.selection().primary().cursor(doc.text());
+    let next_char = doc.text().char_at(cursor_char);
+
+    if next_char == Some(close) {
+        // Closer already present: insert opener only, cursor lands before it.
+        let mut s = String::new();
+        s.push(open);
+        insert_string(ed, &s);
+    } else {
+        // Insert opener + closer, then move cursor back one to sit between them.
+        let mut s = String::new();
+        s.push(open);
+        s.push(close);
+        insert_string(ed, &s);
+
+        let doc = ed.active_doc_mut();
+        let sel = doc.selection();
+        let new_ranges: Vec<range> = sel
+            .ranges()
+            .iter()
+            .map(|r| {
+                let new_head = r.head.saturating_sub(1);
+                if r.anchor > r.head {
+                    range::new(new_head, r.anchor)
+                } else {
+                    range::new(r.anchor, new_head)
+                }
+            })
+            .collect();
+        let new_sel = selection::new(new_ranges, sel.primary_index());
+        doc.set_selection(new_sel);
+        ed.ensure_active_cursor_visible();
+    }
 }
 
 /// Inserts a string at all active selection ranges.
