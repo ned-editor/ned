@@ -3,20 +3,38 @@
 use crate::compiler::{inst, nfa_program};
 
 /// Represents a matched range within haystack text by byte offsets.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct regex_match {
     /// Start byte offset (inclusive).
     pub start: usize,
     /// End byte offset (exclusive).
     pub end: usize,
+    /// Capture group matches, where index 0 is the full match.
+    /// `None` if the group did not participate in the match.
+    pub captures: Vec<Option<regex_match>>,
 }
 
 impl regex_match {
-    /// Constructs a new match range.
+    /// Constructs a new match range with no captures.
     #[inline]
     #[must_use]
     pub const fn new(start: usize, end: usize) -> Self {
-        Self { start, end }
+        Self {
+            start,
+            end,
+            captures: Vec::new(),
+        }
+    }
+
+    /// Constructs a new match range with captures.
+    #[inline]
+    #[must_use]
+    pub fn new_with_captures(start: usize, end: usize, captures: Vec<Option<regex_match>>) -> Self {
+        Self {
+            start,
+            end,
+            captures,
+        }
     }
 
     /// Returns the matched byte range.
@@ -32,15 +50,27 @@ impl regex_match {
     pub fn as_str<'a>(&self, haystack: &'a str) -> &'a str {
         &haystack[self.start..self.end]
     }
+
+    /// Extracts the substring for capture group `index` from `haystack`.
+    /// Returns `None` if the group did not participate or index is out of bounds.
+    #[inline]
+    #[must_use]
+    pub fn capture<'a>(&self, haystack: &'a str, index: usize) -> Option<&'a str> {
+        self.captures.get(index).and_then(|m| m.as_ref()).map(|m| m.as_str(haystack))
+    }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 /// A single NFA execution thread during `PikeVM` simulation.
 struct thread {
     /// Current instruction pointer (program counter).
     pc: usize,
     /// Starting byte offset of this thread's match attempt.
     start_byte: usize,
+    /// Capture group start/end byte offsets.
+    /// Index 0 is reserved for the full match (set at match_success).
+    /// Index i (i >= 1) holds the start byte of capture group i.
+    captures: Vec<Option<(usize, usize)>>,
 }
 
 /// `PikeVM` execution context.
@@ -55,6 +85,20 @@ impl<'a> pattern_matcher<'a> {
     #[must_use]
     pub const fn new(program: &'a nfa_program) -> Self {
         Self { program }
+    }
+
+    /// Creates a new thread at `pc` starting at `start_byte` with capture storage.
+    fn thread_at(&self, pc: usize, start_byte: usize) -> thread {
+        let captures = if self.program.num_captures > 0 {
+            vec![None; self.program.num_captures + 1]
+        } else {
+            Vec::new()
+        };
+        thread {
+            pc,
+            start_byte,
+            captures,
+        }
     }
 
     /// Searches for the leftmost match in `haystack` starting at `start_byte`.
@@ -98,7 +142,7 @@ impl<'a> pattern_matcher<'a> {
             let abs_pos = search_start + rel_pos;
             // Run NFA simulation starting at this candidate position
             if let Some(m) = self.run_nfa_at(haystack, abs_pos) {
-                return Some(m);
+                return Some(m.clone());
             }
             // Continue searching for next occurrence
             let next_search_start = abs_pos + 1;
@@ -143,10 +187,7 @@ impl<'a> pattern_matcher<'a> {
 
                 if should_spawn {
                     self.add_thread(
-                        thread {
-                            pc: 0,
-                            start_byte: curr_byte,
-                        },
+                        self.thread_at(0, curr_byte),
                         curr_byte,
                         haystack,
                         &mut curr_threads,
@@ -158,11 +199,11 @@ impl<'a> pattern_matcher<'a> {
             }
 
             // Check if we have an optimal match and no earlier starting threads remain
-            if let Some(m) = best_match {
-                if (curr_threads.is_empty() || curr_threads.iter().all(|t| t.start_byte >= m.start))
+            if let Some(ref m) = best_match {
+                if (curr_threads.is_empty() || curr_threads.iter().all(|t| t.start_byte > m.start))
                     && (m.start != m.end || curr_byte > m.start)
                 {
-                    return Some(m);
+                    return Some(m.clone());
                 }
             }
 
@@ -202,6 +243,7 @@ impl<'a> pattern_matcher<'a> {
                                 thread {
                                     pc: t.pc + 1,
                                     start_byte: t.start_byte,
+                                    captures: t.captures.clone(),
                                 },
                                 next_byte,
                                 haystack,
@@ -234,6 +276,7 @@ impl<'a> pattern_matcher<'a> {
                                 thread {
                                     pc: t.pc + 1,
                                     start_byte: t.start_byte,
+                                    captures: t.captures.clone(),
                                 },
                                 next_byte,
                                 haystack,
@@ -251,6 +294,7 @@ impl<'a> pattern_matcher<'a> {
                             thread {
                                 pc: t.pc + 1,
                                 start_byte: t.start_byte,
+                                captures: t.captures.clone(),
                             },
                             next_byte,
                             haystack,
@@ -287,10 +331,7 @@ impl<'a> pattern_matcher<'a> {
 
             if should_spawn {
                 self.add_thread(
-                    thread {
-                        pc: 0,
-                        start_byte: curr_byte,
-                    },
+                    self.thread_at(0, curr_byte),
                     curr_byte,
                     haystack,
                     &mut curr_threads,
@@ -316,10 +357,7 @@ impl<'a> pattern_matcher<'a> {
 
         // Spawn initial thread at start_byte
         self.add_thread(
-            thread {
-                pc: 0,
-                start_byte,
-            },
+            self.thread_at(0, start_byte),
             start_byte,
             haystack,
             &mut curr_threads,
@@ -334,11 +372,11 @@ impl<'a> pattern_matcher<'a> {
             let next_byte = curr_byte + c.len_utf8();
 
             // Check if we have an optimal match and no earlier starting threads remain
-            if let Some(m) = best_match {
-                if (curr_threads.is_empty() || curr_threads.iter().all(|t| t.start_byte >= m.start))
+            if let Some(ref m) = best_match {
+                if (curr_threads.is_empty() || curr_threads.iter().all(|t| t.start_byte > m.start))
                     && (m.start != m.end || curr_byte > m.start)
                 {
-                    return Some(m);
+                    return Some(m.clone());
                 }
             }
 
@@ -378,6 +416,7 @@ impl<'a> pattern_matcher<'a> {
                                 thread {
                                     pc: t.pc + 1,
                                     start_byte: t.start_byte,
+                                    captures: t.captures.clone(),
                                 },
                                 next_byte,
                                 haystack,
@@ -410,6 +449,7 @@ impl<'a> pattern_matcher<'a> {
                                 thread {
                                     pc: t.pc + 1,
                                     start_byte: t.start_byte,
+                                    captures: t.captures.clone(),
                                 },
                                 next_byte,
                                 haystack,
@@ -427,6 +467,7 @@ impl<'a> pattern_matcher<'a> {
                             thread {
                                 pc: t.pc + 1,
                                 start_byte: t.start_byte,
+                                captures: t.captures.clone(),
                             },
                             next_byte,
                             haystack,
@@ -445,11 +486,11 @@ impl<'a> pattern_matcher<'a> {
 
         // Final evaluation at end of haystack
         let curr_byte = haystack.len();
-        if let Some(m) = best_match {
-            if (curr_threads.is_empty() || curr_threads.iter().all(|t| t.start_byte >= m.start))
+        if let Some(ref m) = best_match {
+            if (curr_threads.is_empty() || curr_threads.iter().all(|t| t.start_byte > m.start))
                 && (m.start != m.end || curr_byte > m.start)
             {
-                return Some(m);
+                return Some(m.clone());
             }
         }
 
@@ -482,7 +523,15 @@ impl<'a> pattern_matcher<'a> {
 
         match &self.program.insts[t.pc] {
             inst::match_success => {
-                let candidate = regex_match::new(t.start_byte, curr_byte);
+                // Build captures: index 0 = full match, index i = capture group i
+                let mut captures = vec![None; self.program.num_captures + 1];
+                captures[0] = Some(regex_match::new(t.start_byte, curr_byte));
+                for (i, cap) in t.captures.iter().enumerate().skip(1) {
+                    if let Some((start, end)) = cap {
+                        captures[i] = Some(regex_match::new(*start, *end));
+                    }
+                }
+                let candidate = regex_match::new_with_captures(t.start_byte, curr_byte, captures);
                 match best_match {
                     None => {
                         *best_match = Some(candidate);
@@ -502,6 +551,7 @@ impl<'a> pattern_matcher<'a> {
                     thread {
                         pc: t1,
                         start_byte: t.start_byte,
+                        captures: t.captures.clone(),
                     },
                     curr_byte,
                     haystack,
@@ -514,6 +564,7 @@ impl<'a> pattern_matcher<'a> {
                     thread {
                         pc: t2,
                         start_byte: t.start_byte,
+                        captures: t.captures.clone(),
                     },
                     curr_byte,
                     haystack,
@@ -529,6 +580,7 @@ impl<'a> pattern_matcher<'a> {
                     thread {
                         pc: target,
                         start_byte: t.start_byte,
+                        captures: t.captures.clone(),
                     },
                     curr_byte,
                     haystack,
@@ -549,6 +601,7 @@ impl<'a> pattern_matcher<'a> {
                         thread {
                             pc: t.pc + 1,
                             start_byte: t.start_byte,
+                            captures: t.captures.clone(),
                         },
                         curr_byte,
                         haystack,
@@ -572,6 +625,7 @@ impl<'a> pattern_matcher<'a> {
                         thread {
                             pc: t.pc + 1,
                             start_byte: t.start_byte,
+                            captures: t.captures.clone(),
                         },
                         curr_byte,
                         haystack,
@@ -605,6 +659,7 @@ impl<'a> pattern_matcher<'a> {
                         thread {
                             pc: t.pc + 1,
                             start_byte: t.start_byte,
+                            captures: t.captures.clone(),
                         },
                         curr_byte,
                         haystack,
@@ -638,6 +693,7 @@ impl<'a> pattern_matcher<'a> {
                         thread {
                             pc: t.pc + 1,
                             start_byte: t.start_byte,
+                            captures: t.captures.clone(),
                         },
                         curr_byte,
                         haystack,
@@ -647,6 +703,46 @@ impl<'a> pattern_matcher<'a> {
                         best_match,
                     );
                 }
+            }
+            inst::capture_start { index } => {
+                let mut captures = t.captures;
+                if *index < captures.len() {
+                    captures[*index] = Some((curr_byte, curr_byte));
+                }
+                self.add_thread(
+                    thread {
+                        pc: t.pc + 1,
+                        start_byte: t.start_byte,
+                        captures,
+                    },
+                    curr_byte,
+                    haystack,
+                    thread_list,
+                    visited,
+                    gen,
+                    best_match,
+                );
+            }
+            inst::capture_end { index } => {
+                let mut captures = t.captures;
+                if *index < captures.len() {
+                    if let Some((start, _)) = captures[*index] {
+                        captures[*index] = Some((start, curr_byte));
+                    }
+                }
+                self.add_thread(
+                    thread {
+                        pc: t.pc + 1,
+                        start_byte: t.start_byte,
+                        captures,
+                    },
+                    curr_byte,
+                    haystack,
+                    thread_list,
+                    visited,
+                    gen,
+                    best_match,
+                );
             }
             _ => {
                 thread_list.push(t);

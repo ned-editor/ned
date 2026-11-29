@@ -117,11 +117,36 @@ impl regex {
         m.find_at(haystack, start_byte)
     }
 
+    /// Searches for the first match with capture groups in `haystack`.
+    ///
+    /// Returns `None` if no match is found. Capture group 0 is always the full match.
+    #[must_use]
+    pub fn captures(&self, haystack: &str) -> Option<regex_match> {
+        self.captures_at(haystack, 0)
+    }
+
+    /// Searches for the first match with capture groups starting at `start_byte`.
+    #[must_use]
+    pub fn captures_at(&self, haystack: &str, start_byte: usize) -> Option<regex_match> {
+        let m = pattern_matcher::new(&self.program);
+        m.find_at(haystack, start_byte)
+    }
+
     /// Returns an iterator over all non-overlapping matches in `haystack`.
     #[inline]
     #[must_use]
     pub fn find_iter<'a, 'p>(&'p self, haystack: &'a str) -> regex_matches<'a, 'p> {
         regex_matches {
+            re: self,
+            haystack,
+            cursor: 0,
+        }
+    }
+
+    /// Returns an iterator over all non-overlapping matches with capture groups.
+    #[must_use]
+    pub fn captures_iter<'a, 'p>(&'p self, haystack: &'a str) -> regex_captures_iter<'a, 'p> {
+        regex_captures_iter {
             re: self,
             haystack,
             cursor: 0,
@@ -198,6 +223,41 @@ impl Iterator for regex_matches<'_, '_> {
         }
 
         let m = self.re.find_at(self.haystack, self.cursor)?;
+
+        if m.start == m.end {
+            // Zero-width match; advance cursor by at least 1 character to avoid infinite loop
+            if let Some((_, next_char)) = self.haystack[m.end..].char_indices().next() {
+                self.cursor = m.end + next_char.len_utf8();
+            } else {
+                self.cursor = self.haystack.len() + 1;
+            }
+        } else {
+            self.cursor = m.end;
+        }
+
+        Some(m)
+    }
+}
+
+/// Iterator yielding non-overlapping matches with capture groups of a `regex`.
+pub struct regex_captures_iter<'a, 'p> {
+    /// The regex being matched.
+    re: &'p regex,
+    /// The input being searched.
+    haystack: &'a str,
+    /// Current search cursor position.
+    cursor: usize,
+}
+
+impl<'a, 'p> Iterator for regex_captures_iter<'a, 'p> {
+    type Item = regex_match;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.cursor > self.haystack.len() {
+            return None;
+        }
+
+        let m = self.re.captures_at(self.haystack, self.cursor)?;
 
         if m.start == m.end {
             // Zero-width match; advance cursor by at least 1 character to avoid infinite loop

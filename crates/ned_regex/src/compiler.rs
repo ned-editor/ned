@@ -54,6 +54,16 @@ pub enum inst {
     },
     /// Acceptance instruction indicating successful match.
     match_success,
+    /// Marks the start of a capture group.
+    capture_start {
+        /// Capture group index (1-based; 0 is the full match).
+        index: usize,
+    },
+    /// Marks the end of a capture group.
+    capture_end {
+        /// Capture group index (1-based; 0 is the full match).
+        index: usize,
+    },
 }
 
 /// Compiled NFA program containing sequential bytecode instructions.
@@ -72,6 +82,8 @@ pub struct nfa_program {
     pub dot_matches_newline: bool,
     /// Whether `^` and `$` match at line boundaries (not just start/end of input).
     pub multi_line: bool,
+    /// Number of capture groups in the pattern (excluding the implicit group 0).
+    pub num_captures: usize,
 }
 
 /// Compiles an AST into an `nfa_program`.
@@ -84,6 +96,8 @@ pub struct pattern_compiler {
     dot_matches_newline: bool,
     /// Whether `^` and `$` match at line boundaries.
     multi_line: bool,
+    /// Next capture group index to assign (1-based).
+    next_capture: usize,
 }
 
 impl pattern_compiler {
@@ -108,6 +122,7 @@ impl pattern_compiler {
             case_insensitive,
             dot_matches_newline,
             multi_line,
+            next_capture: 1,
         };
 
         comp.compile_node(root);
@@ -120,6 +135,7 @@ impl pattern_compiler {
             literal_prefix,
             dot_matches_newline: comp.dot_matches_newline,
             multi_line: comp.multi_line,
+            num_captures: comp.next_capture - 1,
         }
     }
 
@@ -272,7 +288,11 @@ impl pattern_compiler {
                 }
             }
             ast::group(inner) => {
+                let capture_index = self.next_capture;
+                self.next_capture += 1;
+                self.insts.push(inst::capture_start { index: capture_index });
                 self.compile_node(inner);
+                self.insts.push(inst::capture_end { index: capture_index });
             }
             ast::repetition {
                 node,
