@@ -1,0 +1,71 @@
+{
+  "name": "java",
+  "file_types": ["java"],
+  "line_comment": "//",
+  "block_comment": ["/*", "*/"],
+  "keywords": [
+    "abstract", "assert", "break", "case", "catch", "class", "const",
+    "continue", "default", "do", "else", "enum", "exports", "extends",
+    "final", "finally", "for", "if", "implements", "import", "instanceof",
+    "interface", "let", "module", "native", "new", "non-sealed", "null",
+    "open", "opens", "package", "private", "protected", "provides", "public",
+    "record", "requires", "return", "sealed", "static", "strictfp", "super",
+    "switch", "synchronized", "this", "throw", "throws", "to", "transient",
+    "try", "uses", "var", "void", "volatile", "while", "with", "yield"
+  ],
+  "control_keywords": [
+    "break", "case", "continue", "default", "do", "else", "for", "if",
+    "return", "switch", "try", "while"
+  ],
+  "function_keywords": [],
+  "builtin_types": [
+    "boolean", "byte", "char", "double", "float", "int", "long", "short",
+    "void", "String"
+  ],
+  "raw_strings": false,
+  "triple_strings": false,
+  "rules": [
+    {
+      "type": "span",
+      "begin": "/*",
+      "end": "*/",
+      "kind": "comment_block",
+      "multiline": true,
+      "nested": false
+    },
+    {
+      "type": "span",
+      "begin": "//",
+      "end": "\n",
+      "kind": "comment_line",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "\"",
+      "end": "\"",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "'",
+      "end": "'",
+      "kind": "char_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "pattern",
+      "prefix": "@",
+      "body": "ident",
+      "kind": "attribute"
+    },
+    {
+      "type": "pattern",
+      "body": "digits",
+      "kind": "number_literal"
+    }
+  ]
+}
