@@ -1,0 +1,61 @@
+{
+  "name": "go",
+  "file_types": ["go"],
+  "line_comment": "//",
+  "block_comment": ["/*", "*/"],
+  "keywords": [
+    "break", "case", "chan", "const", "continue", "default", "defer", "else",
+    "fallthrough", "for", "func", "go", "goto", "if", "import", "interface",
+    "map", "package", "range", "return", "select", "struct", "switch", "type",
+    "var"
+  ],
+  "control_keywords": [
+    "break", "case", "continue", "default", "else", "fallthrough", "for",
+    "goto", "if", "return", "select", "switch"
+  ],
+  "function_keywords": ["func"],
+  "builtin_types": [
+    "bool", "byte", "complex64", "complex128", "error", "float32", "float64",
+    "int", "int8", "int16", "int32", "int64", "interface", "rune", "string",
+    "uint", "uint8", "uint16", "uint32", "uint64", "uintptr", "any", "comparable"
+  ],
+  "raw_strings": true,
+  "triple_strings": false,
+  "rules": [
+    {
+      "type": "span",
+      "begin": "/*",
+      "end": "*/",
+      "kind": "comment_block",
+      "multiline": true,
+      "nested": false
+    },
+    {
+      "type": "span",
+      "begin": "//",
+      "end": "\n",
+      "kind": "comment_line",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "`",
+      "end": "`",
+      "kind": "string_literal",
+      "multiline": true
+    },
+    {
+      "type": "span",
+      "begin": "\"",
+      "end": "\"",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "pattern",
+      "body": "digits",
+      "kind": "number_literal"
+    }
+  ]
+}
