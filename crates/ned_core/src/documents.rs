@@ -247,6 +247,7 @@ impl document {
         );
 
         let _ = changes.apply(&mut self.text);
+        let _ = self.reload_diff();
         self.selection = selection_after;
         self.version += 1;
         self.modified = self.history.current_revision() != self.saved_revision;
@@ -257,6 +258,7 @@ impl document {
         if let Some(restored_sel) = self.history.undo(&mut self.text) {
             self.selection = restored_sel;
             self.highlighter.invalidate_from(0);
+            let _ = self.reload_diff();
             self.version += 1;
             self.modified = self.history.current_revision() != self.saved_revision;
             true
@@ -270,6 +272,7 @@ impl document {
         if let Some(restored_sel) = self.history.redo(&mut self.text) {
             self.selection = restored_sel;
             self.highlighter.invalidate_from(0);
+            let _ = self.reload_diff();
             self.version += 1;
             self.modified = self.history.current_revision() != self.saved_revision;
             true
