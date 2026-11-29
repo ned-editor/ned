@@ -10,12 +10,6 @@ use ned_config::dirs::{
     config_dir, find_workspace_root, global_config_file, workspace_config_file,
 };
 
-/// Embedded default dark theme definition for zero-dependency runtime asset installation.
-const BUNDLED_NED_DARK: &str = include_str!("../../../runtime/themes/ned-dark.toml");
-
-/// Embedded default light theme definition for zero-dependency runtime asset installation.
-const BUNDLED_NED_LIGHT: &str = include_str!("../../../runtime/themes/ned-light.toml");
-
 /// Embedded default Rust grammar definition for zero-dependency runtime asset installation.
 const BUNDLED_RUST_GRAMMAR: &str = include_str!("../../../runtime/grammars/rust.json");
 
@@ -448,14 +442,6 @@ impl cli_args {
                     }
                 }
             }
-        }
-
-        // 3. Ensure core bundled defaults are always available
-        if !assets.iter().any(|(n, _)| n == "ned-dark.toml") {
-            assets.push(("ned-dark.toml".to_string(), BUNDLED_NED_DARK.to_string()));
-        }
-        if !assets.iter().any(|(n, _)| n == "ned-light.toml") {
-            assets.push(("ned-light.toml".to_string(), BUNDLED_NED_LIGHT.to_string()));
         }
 
         let mut installed = 0;
