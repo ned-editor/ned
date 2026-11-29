@@ -1,0 +1,78 @@
+{
+  "name": "perl",
+  "file_types": ["pl", "pm"],
+  "line_comment": "#",
+  "block_comment": ["=pod", "=cut"],
+  "keywords": [
+    "bless", "break", "continue", "die", "do", "else", "elsif", "for",
+    "foreach", "goto", "if", "import", "last", "local", "my", "next", "no",
+    "our", "package", "redo", "require", "return", "sub", "unless", "until",
+    "use", "while"
+  ],
+  "control_keywords": [
+    "break", "continue", "do", "else", "elsif", "for", "foreach", "goto",
+    "if", "last", "next", "redo", "return", "unless", "until", "while"
+  ],
+  "function_keywords": ["sub"],
+  "builtin_types": [
+    "ARRAY", "HASH", "REF", "SCALAR", "GLOB", "LVALUE", "FORMAT", "IO", "VSTRING"
+  ],
+  "raw_strings": false,
+  "triple_strings": false,
+  "rules": [
+    {
+      "type": "span",
+      "begin": "=pod",
+      "end": "=cut",
+      "kind": "comment_block",
+      "multiline": true,
+      "nested": false
+    },
+    {
+      "type": "span",
+      "begin": "#",
+      "end": "\n",
+      "kind": "comment_line",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "\"",
+      "end": "\"",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "'",
+      "end": "'",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "pattern",
+      "prefix": "$",
+      "body": "ident",
+      "kind": "variable_name"
+    },
+    {
+      "type": "pattern",
+      "prefix": "@",
+      "body": "ident",
+      "kind": "variable_name"
+    },
+    {
+      "type": "pattern",
+      "prefix": "%",
+      "body": "ident",
+      "kind": "variable_name"
+    },
+    {
+      "type": "pattern",
+      "body": "digits",
+      "kind": "number_literal"
+    }
+  ]
+}
