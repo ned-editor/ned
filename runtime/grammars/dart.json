@@ -1,0 +1,86 @@
+{
+  "name": "dart",
+  "file_types": ["dart"],
+  "line_comment": "//",
+  "block_comment": ["/*", "*/"],
+  "keywords": [
+    "abstract", "as", "assert", "async", "await", "break", "case", "catch",
+    "class", "const", "continue", "covariant", "default", "deferred", "do",
+    "dynamic", "else", "enum", "export", "extends", "extension", "external",
+    "false", "final", "finally", "for", "Function", "get", "hide", "if",
+    "implements", "import", "in", "interface", "is", "late", "library", "mixin",
+    "new", "null", "on", "operator", "part", "required", "rethrow", "return",
+    "set", "show", "static", "super", "switch", "sync", "this", "throw", "true",
+    "try", "typedef", "var", "void", "while", "with", "yield"
+  ],
+  "control_keywords": [
+    "break", "case", "continue", "default", "do", "else", "finally", "for",
+    "if", "return", "switch", "throw", "try", "while"
+  ],
+  "function_keywords": [],
+  "builtin_types": [
+    "bool", "double", "int", "num", "String", "void", "dynamic", "Never", "Null"
+  ],
+  "raw_strings": true,
+  "triple_strings": false,
+  "rules": [
+    {
+      "type": "span",
+      "begin": "/*",
+      "end": "*/",
+      "kind": "comment_block",
+      "multiline": true,
+      "nested": true
+    },
+    {
+      "type": "span",
+      "begin": "//",
+      "end": "\n",
+      "kind": "comment_line",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "\"\"\"",
+      "end": "\"\"\"",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": true
+    },
+    {
+      "type": "span",
+      "begin": "'''",
+      "end": "'''",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": true
+    },
+    {
+      "type": "span",
+      "begin": "\"",
+      "end": "\"",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "'",
+      "end": "'",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "pattern",
+      "prefix": "@",
+      "body": "ident",
+      "kind": "attribute"
+    },
+    {
+      "type": "pattern",
+      "body": "digits",
+      "kind": "number_literal"
+    }
+  ]
+}
