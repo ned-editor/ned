@@ -76,17 +76,18 @@ pub struct InputWatcher {
 ///
 /// Returns `io::Error` if watcher registration or file operations fail.
 #[allow(clippy::too_many_lines)]
+#[allow(unused_variables)]
 pub fn watch_terminal_input<A: AppEvent, F: FnMut(io::Result<Event<A>>) + 'static>(
-    _control: &(impl Control + ?Sized),
-    _raw_mode: bool,
+    control: &(impl Control + ?Sized),
+    raw_mode: bool,
     on_event: F,
 ) -> io::Result<InputWatcher> {
-    let _on_event = Rc::new(RefCell::new(on_event));
+    let on_event = Rc::new(RefCell::new(on_event));
     let initial_size = query_terminal_size().unwrap_or_default();
-    let _last_size = Rc::new(Cell::new(initial_size));
+    let last_size = Rc::new(Cell::new(initial_size));
 
     #[cfg(unix)]
-    let reader = _control
+    let reader = control
         .input()
         .try_clone()
         .or_else(|_| fs::File::open("/dev/tty"))
@@ -116,8 +117,8 @@ pub fn watch_terminal_input<A: AppEvent, F: FnMut(io::Result<Event<A>>) + 'stati
         let mut raw_buf = [0u8; 1024];
         let mut pending = Vec::new();
 
-        let on_event_input = Rc::clone(&_on_event);
-        let last_size_input = Rc::clone(&_last_size);
+        let on_event_input = Rc::clone(&on_event);
+        let last_size_input = Rc::clone(&last_size);
 
         yokio::watcher(&reader)
             .interest(Interest::READABLE)
@@ -144,7 +145,7 @@ pub fn watch_terminal_input<A: AppEvent, F: FnMut(io::Result<Event<A>>) + 'stati
                             Ok(n) => {
                                 pending.extend_from_slice(&raw_buf[..n]);
                                 let mut cb = |ev| on_event_input.borrow_mut()(ev);
-                                parse_pending_buffer(&mut pending, _raw_mode, &mut cb);
+                                parse_pending_buffer(&mut pending, raw_mode, &mut cb);
                             }
                             Err(read_err) => {
                                 if read_err.kind() == io::ErrorKind::WouldBlock {
@@ -186,8 +187,8 @@ pub fn watch_terminal_input<A: AppEvent, F: FnMut(io::Result<Event<A>>) + 'stati
             }
             let resize_file = unsafe { fs::File::from_raw_fd(pipe_fds[0]) };
             let mut resize_copy = resize_file.try_clone().ok();
-            let on_event_resize = Rc::clone(&_on_event);
-            let last_size_resize = Rc::clone(&_last_size);
+            let on_event_resize = Rc::clone(&on_event);
+            let last_size_resize = Rc::clone(&last_size);
 
             yokio::watcher(&resize_file)
                 .interest(Interest::READABLE)
