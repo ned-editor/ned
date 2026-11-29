@@ -1,0 +1,61 @@
+{
+  "name": "matlab",
+  "file_types": ["m"],
+  "line_comment": "%",
+  "block_comment": ["%{", "%}"],
+  "keywords": [
+    "break", "case", "catch", "classdef", "continue", "else", "elseif", "end",
+    "except", "exists", "for", "function", "global", "if", "otherwise", "parfor",
+    "persistent", "properties", "return", "switch", "try", "while"
+  ],
+  "control_keywords": [
+    "break", "case", "catch", "continue", "else", "elseif", "end", "for",
+    "function", "if", "parfor", "return", "switch", "try", "while"
+  ],
+  "function_keywords": ["function"],
+  "builtin_types": [
+    "double", "single", "int8", "int16", "int32", "int64", "uint8", "uint16",
+    "uint32", "uint64", "logical", "char", "string", "cell", "struct", "table",
+    "inf", "nan"
+  ],
+  "raw_strings": false,
+  "triple_strings": false,
+  "rules": [
+    {
+      "type": "span",
+      "begin": "%{",
+      "end": "%}",
+      "kind": "comment_block",
+      "multiline": true,
+      "nested": false
+    },
+    {
+      "type": "span",
+      "begin": "%",
+      "end": "\n",
+      "kind": "comment_line",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "\"",
+      "end": "\"",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "'",
+      "end": "'",
+      "kind": "char_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "pattern",
+      "body": "digits",
+      "kind": "number_literal"
+    }
+  ]
+}
