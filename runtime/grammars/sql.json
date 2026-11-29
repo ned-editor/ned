@@ -1,0 +1,66 @@
+{
+  "name": "sql",
+  "file_types": ["sql"],
+  "line_comment": "--",
+  "block_comment": ["/*", "*/"],
+  "keywords": [
+    "ADD", "ALL", "ALTER", "AND", "ANY", "AS", "ASC", "BACKUP", "BETWEEN",
+    "CASE", "CHECK", "COLUMN", "CONSTRAINT", "CREATE", "DATABASE", "DEFAULT",
+    "DELETE", "DESC", "DISTINCT", "DROP", "EXEC", "EXISTS", "FOREIGN", "FROM",
+    "FULL", "GROUP", "HAVING", "IN", "INDEX", "INNER", "INSERT", "INTO",
+    "IS", "JOIN", "KEY", "LEFT", "LIKE", "LIMIT", "NOT", "NULL", "ON", "OR",
+    "ORDER", "OUTER", "PRIMARY", "PROCEDURE", "RIGHT", "ROWNUM", "SELECT",
+    "SET", "TABLE", "TOP", "TRUNCATE", "UNION", "UNIQUE", "UPDATE", "VALUES",
+    "VIEW", "WHERE"
+  ],
+  "control_keywords": [
+    "CASE", "IF", "ELSE", "WHEN", "THEN", "END", "BEGIN", "COMMIT", "ROLLBACK"
+  ],
+  "function_keywords": [],
+  "builtin_types": [
+    "BIGINT", "BINARY", "BIT", "BLOB", "BOOLEAN", "CHAR", "DATE", "DATETIME",
+    "DECIMAL", "DOUBLE", "FLOAT", "INT", "INTEGER", "MEDIUMBLOB", "MEDIUMINT",
+    "MEDIUMTEXT", "REAL", "SMALLINT", "TEXT", "TIME", "TIMESTAMP", "TINYBLOB",
+    "TINYINT", "TINYTEXT", "VARBINARY", "VARCHAR"
+  ],
+  "raw_strings": false,
+  "triple_strings": false,
+  "rules": [
+    {
+      "type": "span",
+      "begin": "/*",
+      "end": "*/",
+      "kind": "comment_block",
+      "multiline": true,
+      "nested": false
+    },
+    {
+      "type": "span",
+      "begin": "--",
+      "end": "\n",
+      "kind": "comment_line",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "\"",
+      "end": "\"",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "'",
+      "end": "'",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "pattern",
+      "body": "digits",
+      "kind": "number_literal"
+    }
+  ]
+}
