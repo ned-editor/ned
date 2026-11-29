@@ -1,0 +1,51 @@
+{
+  "name": "clojure",
+  "file_types": ["clj", "cljs", "cljc"],
+  "line_comment": ";",
+  "block_comment": null,
+  "keywords": [
+    "def", "defn", "defmacro", "defn-", "if", "let", "loop", "recur", "fn",
+    "do", "quote", "quote", "macro", "namespace", "ns", "require", "import",
+    "use", "refer", "alias", "resolve", "var", "atom", "ref", "agent", "deref",
+    "reset", "swap", "cond", "case", "when", "unless", "not", "and", "or",
+    "true", "false", "nil"
+  ],
+  "control_keywords": [
+    "if", "cond", "case", "do", "when", "unless", "loop", "recur"
+  ],
+  "function_keywords": ["defn", "defmacro", "fn"],
+  "builtin_types": [
+    "nil", "true", "false", "Number", "String", "Symbol", "Keyword", "List",
+    "Vector", "Map", "Set"
+  ],
+  "raw_strings": false,
+  "triple_strings": false,
+  "rules": [
+    {
+      "type": "span",
+      "begin": ";",
+      "end": "\n",
+      "kind": "comment_line",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "\"",
+      "end": "\"",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "pattern",
+      "prefix": ":",
+      "body": "ident",
+      "kind": "attribute"
+    },
+    {
+      "type": "pattern",
+      "body": "digits",
+      "kind": "number_literal"
+    }
+  ]
+}
