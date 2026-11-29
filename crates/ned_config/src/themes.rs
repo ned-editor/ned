@@ -84,7 +84,7 @@ impl theme {
     /// Falls back to the built-in default theme `dacctal` if `name` is `"default"`, `"dacctal"`, or if the file cannot be located.
     #[must_use]
     pub fn load_or_default(name: &str) -> Self {
-        if name == "default" || name == "dacctal" || name == "ned_dark" {
+        if name == "default" || name == "dacctal" {
             return Self::default_dacctal();
         }
 
@@ -237,12 +237,6 @@ impl theme {
         t
     }
 
-    /// Default dark theme fallback (aliases to `default_dacctal`).
-    #[inline]
-    #[must_use]
-    pub fn default_dark() -> Self {
-        Self::default_dacctal()
-    }
 }
 
 /// Recursively loads a theme TOML value, resolving `inherits = "parent"` references.
@@ -265,10 +259,7 @@ fn load_theme_value(name: &str, visited: &mut HashSet<String>) -> Result<Value, 
 
     if let Some(parent_val) = theme_val.get("inherits") {
         if let Some(parent_name) = parent_val.as_str() {
-            let parent_theme_val = if parent_name == "default"
-                || parent_name == "dacctal"
-                || parent_name == "ned_dark"
-            {
+            let parent_theme_val = if parent_name == "default" || parent_name == "dacctal" {
                 Value::Table(toml::map::Map::new())
             } else {
                 load_theme_value(parent_name, visited)?

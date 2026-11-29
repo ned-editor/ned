@@ -72,7 +72,7 @@ impl ned_config {
     pub fn defaults() -> Self {
         Self {
             editor: editor_config::default(),
-            theme: theme::default_dark(),
+            theme: theme::default_dacctal(),
             keys: default_keymaps(),
             languages: language_registry::load(),
             warnings: Vec::new(),
