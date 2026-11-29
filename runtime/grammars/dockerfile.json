@@ -1,0 +1,51 @@
+{
+  "name": "dockerfile",
+  "file_types": ["Dockerfile", ".dockerfile"],
+  "line_comment": "#",
+  "block_comment": null,
+  "keywords": [
+    "FROM", "MAINTAINER", "LABEL", "ARG", "ENV", "RUN", "CMD", "ENTRYPOINT",
+    "EXPOSE", "VOLUME", "USER", "WORKDIR", "COPY", "ADD", "HEALTHCHECK",
+    "ONBUILD", "STOPSIGNAL", "SHELL"
+  ],
+  "control_keywords": [],
+  "function_keywords": [],
+  "builtin_types": [],
+  "raw_strings": false,
+  "triple_strings": false,
+  "rules": [
+    {
+      "type": "span",
+      "begin": "#",
+      "end": "\n",
+      "kind": "comment_line",
+      "multiline": false
+    },
+    {
+      "type": "pattern",
+      "body": "ident",
+      "kind": "keyword"
+    },
+    {
+      "type": "span",
+      "begin": "\"",
+      "end": "\"",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "'",
+      "end": "'",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "pattern",
+      "body": "digits",
+      "kind": "number_literal"
+    }
+  ]
+}
