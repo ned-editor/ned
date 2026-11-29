@@ -1,0 +1,59 @@
+{
+  "name": "lua",
+  "file_types": ["lua"],
+  "line_comment": "--",
+  "block_comment": ["--[[", "]]"],
+  "keywords": [
+    "and", "break", "do", "else", "elseif", "end", "false", "for", "function",
+    "goto", "if", "in", "local", "nil", "not", "or", "repeat", "return", "then",
+    "true", "until", "while"
+  ],
+  "control_keywords": [
+    "break", "do", "else", "elseif", "end", "for", "if", "repeat", "return",
+    "then", "until", "while"
+  ],
+  "function_keywords": ["function"],
+  "builtin_types": [
+    "nil", "boolean", "number", "string", "table", "function", "thread", "userdata"
+  ],
+  "raw_strings": true,
+  "triple_strings": true,
+  "rules": [
+    {
+      "type": "span",
+      "begin": "--[[",
+      "end": "]]",
+      "kind": "comment_block",
+      "multiline": true,
+      "nested": false
+    },
+    {
+      "type": "span",
+      "begin": "--",
+      "end": "\n",
+      "kind": "comment_line",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "\"",
+      "end": "\"",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "'",
+      "end": "'",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "pattern",
+      "body": "digits",
+      "kind": "number_literal"
+    }
+  ]
+}
