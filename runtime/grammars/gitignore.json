@@ -1,0 +1,45 @@
+{
+  "name": "gitignore",
+  "file_types": [".gitignore"],
+  "line_comment": "#",
+  "block_comment": null,
+  "keywords": [],
+  "control_keywords": [],
+  "function_keywords": [],
+  "builtin_types": [],
+  "raw_strings": false,
+  "triple_strings": false,
+  "rules": [
+    {
+      "type": "span",
+      "begin": "#",
+      "end": "\n",
+      "kind": "comment_line",
+      "multiline": false
+    },
+    {
+      "type": "pattern",
+      "prefix": "!",
+      "body": "non_whitespace",
+      "kind": "keyword"
+    },
+    {
+      "type": "pattern",
+      "prefix": "#",
+      "body": "non_whitespace",
+      "kind": "punctuation"
+    },
+    {
+      "type": "pattern",
+      "prefix": "*",
+      "body": "non_whitespace",
+      "kind": "keyword"
+    },
+    {
+      "type": "pattern",
+      "prefix": "/",
+      "body": "non_whitespace",
+      "kind": "punctuation"
+    }
+  ]
+}
