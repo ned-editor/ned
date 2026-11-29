@@ -187,8 +187,8 @@ pub fn render_editor(
                 .diagnostics()
                 .iter()
                 .filter(|d| {
-                    let s = d.range.start.line as u32;
-                    let e = d.range.end.line as u32;
+                    let s = d.range.start.line;
+                    let e = d.range.end.line;
                     if s == e {
                         line_idx_u32 == s
                     } else {
