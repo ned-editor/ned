@@ -40,6 +40,10 @@ pub enum inst {
     assert_word_boundary,
     /// Asserts non-word boundary (`\B`).
     assert_non_word_boundary,
+    /// Asserts start of buffer (`\A`).
+    assert_start_buffer,
+    /// Asserts end of buffer (`\z`).
+    assert_end_buffer,
     /// Non-deterministic split into two execution branches.
     split {
         /// Primary branch target instruction index.
@@ -184,7 +188,7 @@ impl pattern_compiler {
     /// Returns true if `node` is anchored to the start of the input.
     fn check_anchored_start(node: &ast) -> bool {
         match node {
-            ast::anchor(anchor_kind::start_line) => true,
+            ast::anchor(anchor_kind::start_line) | ast::anchor(anchor_kind::start_buffer) => true,
             ast::concat(nodes) => nodes.first().is_some_and(Self::check_anchored_start),
             ast::group(inner) => Self::check_anchored_start(inner),
             ast::alternation(branches) => {
@@ -234,6 +238,8 @@ impl pattern_compiler {
                 anchor_kind::end_line => self.insts.push(inst::assert_end_line),
                 anchor_kind::word_boundary => self.insts.push(inst::assert_word_boundary),
                 anchor_kind::non_word_boundary => self.insts.push(inst::assert_non_word_boundary),
+                anchor_kind::start_buffer => self.insts.push(inst::assert_start_buffer),
+                anchor_kind::end_buffer => self.insts.push(inst::assert_end_buffer),
             },
             ast::concat(nodes) => {
                 for n in nodes {

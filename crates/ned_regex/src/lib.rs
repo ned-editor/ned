@@ -45,6 +45,7 @@ impl regex {
     }
 
     /// Compiles `pattern` with full option control.
+    /// Inline flags in the pattern (e.g. `(?i)`, `(?m)`, `(?s)`) override these defaults.
     ///
     /// # Errors
     ///
@@ -57,6 +58,22 @@ impl regex {
     ) -> Result<Self, regex_error> {
         let mut p = pattern_parser::new(pattern);
         let ast = p.parse()?;
+        // Inline flags in the pattern override the passed-in options when present
+        let case_insensitive = if p.has_inline_flags() {
+            p.case_insensitive()
+        } else {
+            case_insensitive
+        };
+        let dot_matches_newline = if p.has_inline_flags() {
+            p.dot_matches_newline()
+        } else {
+            dot_matches_newline
+        };
+        let multi_line = if p.has_inline_flags() {
+            p.multi_line()
+        } else {
+            multi_line
+        };
         let program = pattern_compiler::compile_with_options(
             &ast,
             case_insensitive,

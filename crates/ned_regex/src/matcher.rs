@@ -636,6 +636,40 @@ impl<'a> pattern_matcher<'a> {
                     );
                 }
             }
+            inst::assert_start_buffer => {
+                if curr_byte == 0 {
+                    self.add_thread(
+                        thread {
+                            pc: t.pc + 1,
+                            start_byte: t.start_byte,
+                            captures: t.captures.clone(),
+                        },
+                        curr_byte,
+                        haystack,
+                        thread_list,
+                        visited,
+                        gen,
+                        best_match,
+                    );
+                }
+            }
+            inst::assert_end_buffer => {
+                if curr_byte == haystack.len() {
+                    self.add_thread(
+                        thread {
+                            pc: t.pc + 1,
+                            start_byte: t.start_byte,
+                            captures: t.captures.clone(),
+                        },
+                        curr_byte,
+                        haystack,
+                        thread_list,
+                        visited,
+                        gen,
+                        best_match,
+                    );
+                }
+            }
             inst::assert_word_boundary => {
                 let prev_word = if curr_byte > 0 {
                     haystack[..curr_byte]

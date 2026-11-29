@@ -57,6 +57,10 @@ pub enum anchor_kind {
     word_boundary,
     /// Non-word boundary (`\B`).
     non_word_boundary,
+    /// Start of buffer (`\A`).
+    start_buffer,
+    /// End of buffer (`\z`).
+    end_buffer,
 }
 
 /// Abstract syntax tree representation of a regular expression.
@@ -102,6 +106,14 @@ pub struct pattern_parser<'a> {
     pattern: &'a str,
     /// Current byte offset into `pattern`.
     byte_offset: usize,
+    /// Effective case-insensitive setting (from inline flags or defaults).
+    case_insensitive: bool,
+    /// Effective dot_matches_newline setting (from inline flags or defaults).
+    dot_matches_newline: bool,
+    /// Effective multi_line setting (from inline flags or defaults).
+    multi_line: bool,
+    /// Whether any inline flags were parsed (to distinguish from defaults).
+    has_inline_flags: bool,
 }
 
 impl<'a> pattern_parser<'a> {
@@ -111,7 +123,35 @@ impl<'a> pattern_parser<'a> {
         Self {
             pattern,
             byte_offset: 0,
+            case_insensitive: false,
+            dot_matches_newline: false,
+            multi_line: true,
+            has_inline_flags: false,
         }
+    }
+
+    /// Returns the effective case-insensitive setting after parsing.
+    #[must_use]
+    pub fn case_insensitive(&self) -> bool {
+        self.case_insensitive
+    }
+
+    /// Returns the effective dot_matches_newline setting after parsing.
+    #[must_use]
+    pub fn dot_matches_newline(&self) -> bool {
+        self.dot_matches_newline
+    }
+
+    /// Returns the effective multi_line setting after parsing.
+    #[must_use]
+    pub fn multi_line(&self) -> bool {
+        self.multi_line
+    }
+
+    /// Returns whether any inline flags were parsed in the pattern.
+    #[must_use]
+    pub fn has_inline_flags(&self) -> bool {
+        self.has_inline_flags
     }
 
     /// Parses the entire pattern into a root `ast`.
@@ -121,6 +161,11 @@ impl<'a> pattern_parser<'a> {
     /// Returns a `regex_error` if the pattern is malformed (unclosed group,
     /// unexpected end, invalid quantifier/escape, etc.).
     pub fn parse(&mut self) -> Result<ast, regex_error> {
+        // Parse inline flags at the start of the pattern: (?i), (?-i), (?m), (?-m), (?s), (?-s)
+        if self.peek() == Some('(') && self.pattern[self.byte_offset..].starts_with("(?") {
+            self.parse_inline_flags()?;
+        }
+
         let node = self.parse_alternation()?;
         if self.byte_offset < self.pattern.len() {
             if self.peek() == Some(')') {
@@ -129,6 +174,54 @@ impl<'a> pattern_parser<'a> {
             return Err(regex_error::pattern_too_complex);
         }
         Ok(node)
+    }
+
+    /// Parses inline flags like `(?i)`, `(?-i)`, `(?m)`, `(?-m)`, `(?s)`, `(?-s)`.
+    fn parse_inline_flags(&mut self) -> Result<(), regex_error> {
+        // Consume "(?"
+        self.next(); // '('
+        self.next(); // '?'
+
+        let mut negate = false;
+        if self.peek() == Some('-') {
+            negate = true;
+            self.next(); // '-'
+        }
+
+        let mut changed_any = false;
+        loop {
+            match self.peek() {
+                Some('i') => {
+                    self.case_insensitive = !negate;
+                    changed_any = true;
+                    self.next();
+                }
+                Some('m') => {
+                    self.multi_line = !negate;
+                    changed_any = true;
+                    self.next();
+                }
+                Some('s') => {
+                    self.dot_matches_newline = !negate;
+                    changed_any = true;
+                    self.next();
+                }
+                Some(')') => {
+                    self.next(); // consume ')'
+                    break;
+                }
+                _ => {
+                    return Err(regex_error::pattern_too_complex);
+                }
+            }
+        }
+
+        if !changed_any {
+            return Err(regex_error::pattern_too_complex);
+        }
+        self.has_inline_flags = true;
+
+        Ok(())
     }
 
     /// Returns the next character without advancing the position.
@@ -364,6 +457,8 @@ impl<'a> pattern_parser<'a> {
             '0' => Ok(ast::literal('\0')),
             'b' => Ok(ast::anchor(anchor_kind::word_boundary)),
             'B' => Ok(ast::anchor(anchor_kind::non_word_boundary)),
+            'A' => Ok(ast::anchor(anchor_kind::start_buffer)),
+            'z' => Ok(ast::anchor(anchor_kind::end_buffer)),
             'd' => Ok(ast::char_class {
                 ranges: vec![('0', '9')],
                 negated: false,
