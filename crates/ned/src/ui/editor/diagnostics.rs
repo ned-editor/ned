@@ -51,9 +51,12 @@ pub fn get_diagnostic_indicator(
 }
 
 /// Returns the underline color for a character inside a diagnostic range, prioritizing errors.
+///
+/// `diags` should be pre-filtered to diagnostics that overlap `line_idx` so the per-grapheme
+/// scan is proportional to diagnostics on this line, not all diagnostics in the document.
 #[must_use]
 pub fn diag_underline_color(
-    diags: &[diagnostic],
+    diags: &[&diagnostic],
     line_idx: usize,
     col_idx: usize,
     error_style: Style,

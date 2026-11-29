@@ -1,8 +1,9 @@
 //! Editor view rendering painting gutter, line numbers, diffs, diagnostics, and syntax tokens.
 
-use ned_core::editor;
+use ned_core::{diagnostic, editor};
 use ned_tui::geometry::point;
 use ned_tui::Screen;
+use ned_text::range;
 
 use crate::theme_bridge::{merge_style, style_for_scope};
 use crate::ui::draw_str;
@@ -152,25 +153,65 @@ pub fn render_editor(
             // Fill line background
             buffer::fill_line_background(screen, row, gutter_width, width, &line_bg);
 
-            let line_str = doc.text().line(line_idx).unwrap_or_default();
+            // Compute the byte range for this line directly, avoiding the redundant tree walks
+            // that `rope::line()` performs internally plus an extra `line_to_byte` lookup here.
+            let line_start_byte = doc.text().line_to_byte(line_idx).unwrap_or(0);
+            let line_end_byte = doc
+                .text()
+                .line_to_byte(line_idx + 1)
+                .unwrap_or_else(|| doc.text().byte_len());
+            let line_str = doc.text().slice_to_string(line_start_byte..line_end_byte);
             let clean_str = line_str.trim_end_matches(['\r', '\n']);
 
-            // Find syntax spans for this line
+            // Syntax spans for this line. `highlighted_lines` is ordered by line index, so
+            // index directly instead of scanning every visible line for each row.
+            let line_spans_idx = line_idx.saturating_sub(start_line);
             let line_spans = highlighted_lines
-                .iter()
-                .find(|(l, _)| *l == line_idx)
+                .get(line_spans_idx)
                 .map_or(&[][..], |(_, spans)| spans.as_slice());
 
-            let line_start_byte = doc.text().line_to_byte(line_idx).unwrap_or(0);
             let line_start_char = doc.text().byte_to_char(line_start_byte);
             let primary_range = doc.selection().primary();
+            let line_char_len = clean_str.chars().count();
 
             let tab_size = ed.config.editor.tab_width.max(1);
             let vp_left = col_offset;
             let vp_right = col_offset + (text_area_width as usize);
 
+            // Pre-filter diagnostics and selections that overlap this line so per-grapheme
+            // scans are proportional to items on this line, not all items in the document.
+            let line_idx_u32 = line_idx as u32;
+            let line_char_start = line_start_char;
+            let line_char_end = line_start_char.saturating_add(line_char_len);
+            let line_diags: Vec<&diagnostic> = doc
+                .diagnostics()
+                .iter()
+                .filter(|d| {
+                    let s = d.range.start.line as u32;
+                    let e = d.range.end.line as u32;
+                    if s == e {
+                        line_idx_u32 == s
+                    } else {
+                        line_idx_u32 >= s && line_idx_u32 <= e
+                    }
+                })
+                .collect();
+            let line_sels: Vec<range> = doc
+                .selection()
+                .ranges()
+                .iter()
+                .filter(|r| {
+                    let eff = r.min_width_1(doc.text());
+                    eff.from() < line_char_end && eff.to() > line_char_start
+                })
+                .copied()
+                .collect();
+
             let mut char_idx_in_line = 0;
             let mut visual_col_in_line = 0;
+            // Track the syntax span index across graphemes so style resolution is
+            // O(spans + graphemes) per line instead of O(spans * graphemes) via linear find.
+            let mut span_idx: usize = 0;
 
             for g in ned_tui::unicode::str_graphemes(clean_str) {
                 let g_chars = g.chars().count();
@@ -203,13 +244,25 @@ pub fn render_editor(
 
                 let global_char_idx = line_start_char + g_start_char;
 
-                // Base token style from syntax highlighter
-                let mut token_style =
-                    buffer::resolve_syntax_style(theme, line_spans, g_start_char, line_bg);
+                // Advance past spans that end before this grapheme starts; they cannot
+                // contain this or any later grapheme on this line.
+                while span_idx < line_spans.len() && line_spans[span_idx].end <= g_start_char {
+                    span_idx += 1;
+                }
+                // Base token style from syntax highlighter.
+                let mut token_style = if span_idx < line_spans.len()
+                    && g_start_char >= line_spans[span_idx].start
+                    && g_start_char < line_spans[span_idx].end
+                {
+                    let scope_style = style_for_scope(theme, line_spans[span_idx].scope());
+                    merge_style(line_bg, scope_style)
+                } else {
+                    line_bg
+                };
 
                 // Inline diagnostic underline
                 if let Some(ul_color) = diagnostics::diag_underline_color(
-                    doc.diagnostics(),
+                    &line_diags,
                     line_idx,
                     g_start_char,
                     diag_error_style,
@@ -223,7 +276,7 @@ pub fn render_editor(
 
                 // Selection overlay
                 token_style = selection::apply_selection_style(
-                    doc.selection(),
+                    &line_sels,
                     primary_range,
                     doc.text(),
                     global_char_idx,

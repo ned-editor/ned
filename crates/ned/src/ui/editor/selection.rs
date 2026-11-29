@@ -1,20 +1,20 @@
 //! Selection overlay styling for primary and secondary text selections.
 
 use ned_rope::rope;
-use ned_text::{range, selection};
+use ned_text::range;
 use ned_tui::output::style::Style;
 
 use crate::theme_bridge::merge_style;
 
-/// Applies primary or secondary selection styling if `global_char_idx` falls within any active selection.
+/// Applies primary or secondary selection styling if `global_char_idx` falls within any active
+/// selection range.
 ///
-/// The eight arguments represent the selection state, target buffer, cursor position, base style,
-/// and three overlay styles; grouping them would add indirection without improving clarity, so the
-/// argument-count lint is allowed here.
+/// `ranges` should be pre-filtered to ranges overlapping the current line so the per-grapheme
+/// scan is proportional to selections on this line, not all selections in the document.
 #[allow(clippy::too_many_arguments)]
 #[must_use]
 pub fn apply_selection_style(
-    selections: &selection,
+    ranges: &[range],
     primary_range: range,
     buffer: &rope,
     global_char_idx: usize,
@@ -23,7 +23,7 @@ pub fn apply_selection_style(
     sel_secondary_style: Style,
     cursor_secondary_style: Style,
 ) -> Style {
-    for sel_range in selections {
+    for sel_range in ranges {
         let is_primary = *sel_range == primary_range;
         let effective_range = sel_range.min_width_1(buffer);
         if effective_range.contains(global_char_idx) {
