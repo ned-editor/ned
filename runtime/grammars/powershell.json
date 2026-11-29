@@ -1,0 +1,68 @@
+{
+  "name": "powershell",
+  "file_types": ["ps1"],
+  "line_comment": "#",
+  "block_comment": ["<#", "#>"],
+  "keywords": [
+    "begin", "break", "catch", "continue", "data", "define", "do", "else",
+    "elseif", "end", "exit", "finally", "for", "foreach", "from", "function",
+    "if", "in", "param", "process", "return", "switch", "throw", "trap",
+    "try", "until", "where", "while"
+  ],
+  "control_keywords": [
+    "break", "continue", "do", "else", "elseif", "finally", "for", "foreach",
+    "if", "return", "switch", "throw", "try", "until", "where", "while"
+  ],
+  "function_keywords": ["function"],
+  "builtin_types": [
+    "array", "bool", "byte", "char", "datetime", "decimal", "double", "guid",
+    "int", "long", "null", "psobject", "regex", "single", "string", "timespan",
+    "void", "xml"
+  ],
+  "raw_strings": false,
+  "triple_strings": false,
+  "rules": [
+    {
+      "type": "span",
+      "begin": "<#",
+      "end": "#>",
+      "kind": "comment_block",
+      "multiline": true,
+      "nested": false
+    },
+    {
+      "type": "span",
+      "begin": "#",
+      "end": "\n",
+      "kind": "comment_line",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "\"",
+      "end": "\"",
+      "kind": "string_literal",
+      "escape": "`",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "'",
+      "end": "'",
+      "kind": "string_literal",
+      "escape": "'",
+      "multiline": false
+    },
+    {
+      "type": "pattern",
+      "prefix": "$",
+      "body": "ident",
+      "kind": "variable_name"
+    },
+    {
+      "type": "pattern",
+      "body": "digits",
+      "kind": "number_literal"
+    }
+  ]
+}
