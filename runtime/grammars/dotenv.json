@@ -1,0 +1,47 @@
+{
+  "name": "dotenv",
+  "file_types": ["env"],
+  "line_comment": "#",
+  "block_comment": null,
+  "keywords": [],
+  "control_keywords": [],
+  "function_keywords": [],
+  "builtin_types": [],
+  "raw_strings": false,
+  "triple_strings": false,
+  "rules": [
+    {
+      "type": "span",
+      "begin": "#",
+      "end": "\n",
+      "kind": "comment_line",
+      "multiline": false
+    },
+    {
+      "type": "pattern",
+      "body": "ident",
+      "kind": "variable_name"
+    },
+    {
+      "type": "span",
+      "begin": "\"",
+      "end": "\"",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "'",
+      "end": "'",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "pattern",
+      "body": "digits",
+      "kind": "number_literal"
+    }
+  ]
+}
