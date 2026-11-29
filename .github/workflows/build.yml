@@ -1,0 +1,118 @@
+name: build
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  verify:
+    name: verify version, check & clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Rust (stable + clippy)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Verify tag version matches Cargo.toml
+        run: |
+          TAG_VER="${GITHUB_REF_NAME#v}"
+          CARGO_VER=$(sed -n 's/^version = "\(.*\)".*/\1/p' Cargo.toml | head -n1)
+          echo "tag version: $TAG_VER"
+          echo "cargo version: $CARGO_VER"
+          if [ "$TAG_VER" != "$CARGO_VER" ]; then
+            echo "::error::Tag version '$TAG_VER' does not match Cargo.toml version '$CARGO_VER'"
+            exit 1
+          fi
+
+      - name: cargo check (whole workspace)
+        run: cargo check --workspace --all-targets
+
+      - name: cargo clippy (whole workspace)
+        run: cargo clippy --workspace --all-targets
+
+  build:
+    name: build binary (${{ matrix.os }})
+    needs: verify
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build release binary
+        run: cargo build --release --bin ned
+
+      - name: Upload binary artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ned-${{ matrix.os }}
+          path: target/release/ned${{ matrix.os == 'windows-latest' && '.exe' || '' }}
+          overwrite: true
+
+  release:
+    name: create release with git log
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download binaries from all OS
+        run: |
+          mkdir -p dist
+          for os in ubuntu-latest windows-latest macos-latest; do
+            mkdir -p "dist/$os"
+          done
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ned-ubuntu-latest
+          path: dist/ubuntu-latest
+      - uses: actions/download-artifact@v4
+        with:
+          name: ned-macos-latest
+          path: dist/macos-latest
+      - uses: actions/download-artifact@v4
+        with:
+          name: ned-windows-latest
+          path: dist/windows-latest
+
+      - name: Generate changelog from complete git log
+        id: changelog
+        run: |
+          PREVIOUS_TAG=$(git tag --list 'v*' --sort=-version:refname | head -n1)
+          if [ -z "$PREVIOUS_TAG" ] || [ "$PREVIOUS_TAG" = "${GITHUB_REF_NAME}" ]; then
+            git log --pretty=format:'- %s (%h)' > changelog.md
+          else
+            {
+              echo "Changes since $PREVIOUS_TAG:"
+              echo
+              git log "${PREVIOUS_TAG}..HEAD" --pretty=format:'- %s (%h)'
+            } > changelog.md
+          fi
+          cat changelog.md
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            --title "ned ${GITHUB_REF_NAME}" \
+            --notes-file changelog.md \
+            dist/ubuntu-latest/ned \
+            dist/macos-latest/ned \
+            dist/windows-latest/ned.exe
