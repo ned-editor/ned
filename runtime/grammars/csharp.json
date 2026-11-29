@@ -1,0 +1,82 @@
+{
+  "name": "csharp",
+  "file_types": ["cs"],
+  "line_comment": "//",
+  "block_comment": ["/*", "*/"],
+  "keywords": [
+    "abstract", "as", "base", "bool", "break", "byte", "case", "catch",
+    "char", "checked", "class", "const", "continue", "decimal", "default",
+    "delegate", "do", "double", "else", "enum", "event", "explicit",
+    "extern", "false", "finally", "fixed", "float", "for", "foreach", "goto",
+    "if", "implicit", "in", "int", "interface", "internal", "is", "lock",
+    "long", "namespace", "new", "null", "object", "operator", "out", "override",
+    "params", "private", "protected", "public", "readonly", "ref", "return",
+    "sbyte", "sealed", "short", "sizeof", "stackalloc", "static", "string",
+    "struct", "switch", "this", "throw", "true", "try", "typeof", "uint",
+    "ulong", "unchecked", "unsafe", "ushort", "using", "virtual", "void",
+    "volatile", "while"
+  ],
+  "control_keywords": [
+    "break", "case", "continue", "default", "do", "else", "finally", "for",
+    "foreach", "goto", "if", "return", "switch", "throw", "try", "while"
+  ],
+  "function_keywords": [],
+  "builtin_types": [
+    "bool", "byte", "char", "decimal", "double", "float", "int", "long",
+    "object", "sbyte", "short", "string", "uint", "ulong", "ushort", "void"
+  ],
+  "raw_strings": false,
+  "triple_strings": false,
+  "rules": [
+    {
+      "type": "span",
+      "begin": "/*",
+      "end": "*/",
+      "kind": "comment_block",
+      "multiline": true,
+      "nested": false
+    },
+    {
+      "type": "span",
+      "begin": "//",
+      "end": "\n",
+      "kind": "comment_line",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "\"",
+      "end": "\"",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "@\"",
+      "end": "\"",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": true
+    },
+    {
+      "type": "span",
+      "begin": "'",
+      "end": "'",
+      "kind": "char_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "pattern",
+      "prefix": "@",
+      "body": "ident",
+      "kind": "attribute"
+    },
+    {
+      "type": "pattern",
+      "body": "digits",
+      "kind": "number_literal"
+    }
+  ]
+}
