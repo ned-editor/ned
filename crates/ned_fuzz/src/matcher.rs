@@ -305,8 +305,7 @@ impl fuzzy_matcher {
         let mut best_last_j = None;
         let mut best_total_score = i64::MIN;
 
-        for j in 0..n {
-            let score = prev_row[j];
+        for (j, &score) in prev_row.iter().enumerate() {
             if score > best_total_score {
                 best_total_score = score;
                 best_last_j = Some(j);
@@ -448,7 +447,7 @@ mod tests {
     #[test]
     fn smart_case_ignores_case_for_lowercase_query() {
         let m = score_candidate("abc", "ABC").unwrap();
-        assert!(!m.indices.is_empty());
+        assert_ne!(m.indices, Vec::new());
     }
 
     #[test]
@@ -469,7 +468,7 @@ mod tests {
         let matcher = fuzzy_matcher::default();
         let items = vec!["zxy", "abc", "axbyc"];
         let ranked = matcher.filter_and_rank("abc", &items, |s| *s, 10);
-        assert!(!ranked.is_empty());
+        assert_ne!(ranked, Vec::new());
         // Scores should be descending
         for w in ranked.windows(2) {
             assert!(w[0].1.score >= w[1].1.score);
@@ -479,7 +478,7 @@ mod tests {
     #[test]
     fn filter_and_rank_caps_results() {
         let matcher = fuzzy_matcher::default();
-        let items: Vec<String> = (0..100).map(|i| format!("item{}", i)).collect();
+        let items: Vec<String> = (0..100).map(|i| format!("item{i}")).collect();
         let ranked = matcher.filter_and_rank("item", &items, |s| s.as_str(), 5);
         assert_eq!(ranked.len(), 5);
     }
