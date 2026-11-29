@@ -76,6 +76,43 @@ impl<'a> pattern_matcher<'a> {
                 .unwrap_or(haystack.len())
         };
 
+        // Fast path: if we have a literal prefix AND case-sensitive matching, use string search
+        // For case-insensitive, fall back to slow path (would need case-insensitive string search)
+        if !self.program.case_insensitive {
+            if let Some(prefix) = &self.program.literal_prefix {
+                return self.find_at_with_prefix(haystack, start_byte, prefix);
+            }
+        }
+
+        self.find_at_slow(haystack, start_byte)
+    }
+
+    /// Fast path using literal prefix for candidate position search.
+    fn find_at_with_prefix(&self, haystack: &str, start_byte: usize, prefix: &str) -> Option<regex_match> {
+        let search_start = start_byte.min(haystack.len());
+        let haystack_suffix = &haystack[search_start..];
+
+        // Find all occurrences of the prefix
+        let mut candidate_pos = haystack_suffix.find(prefix);
+        while let Some(rel_pos) = candidate_pos {
+            let abs_pos = search_start + rel_pos;
+            // Run NFA simulation starting at this candidate position
+            if let Some(m) = self.run_nfa_at(haystack, abs_pos) {
+                return Some(m);
+            }
+            // Continue searching for next occurrence
+            let next_search_start = abs_pos + 1;
+            if next_search_start >= haystack.len() {
+                break;
+            }
+            candidate_pos = haystack[next_search_start..].find(prefix).map(|p| p + next_search_start - search_start);
+        }
+        None
+    }
+
+    /// Original NFA simulation (slow path without prefix optimization).
+    #[allow(clippy::too_many_lines)]
+    fn find_at_slow(&self, haystack: &str, start_byte: usize) -> Option<regex_match> {
         let mut curr_threads = Vec::with_capacity(32);
         let mut next_threads = Vec::with_capacity(32);
         let mut visited = vec![0u32; self.program.insts.len()];
@@ -258,6 +295,163 @@ impl<'a> pattern_matcher<'a> {
                     gen,
                     &mut best_match,
                 );
+            }
+        }
+
+        best_match
+    }
+
+    /// Runs NFA simulation starting at a specific byte position.
+    /// Returns the first match found at or after this position.
+    fn run_nfa_at(&self, haystack: &str, start_byte: usize) -> Option<regex_match> {
+        let mut curr_threads = Vec::with_capacity(32);
+        let mut next_threads = Vec::with_capacity(32);
+        let mut visited = vec![0u32; self.program.insts.len()];
+        let mut gen = 1u32;
+
+        let mut best_match: Option<regex_match> = None;
+
+        // Spawn initial thread at start_byte
+        self.add_thread(
+            thread {
+                pc: 0,
+                start_byte,
+            },
+            start_byte,
+            haystack,
+            &mut curr_threads,
+            &mut visited,
+            gen,
+            &mut best_match,
+        );
+
+        // Process characters from start_byte onwards
+        for (rel_offset, c) in haystack[start_byte..].char_indices() {
+            let curr_byte = start_byte + rel_offset;
+            let next_byte = curr_byte + c.len_utf8();
+
+            // Check if we have an optimal match and no earlier starting threads remain
+            if let Some(m) = best_match {
+                if (curr_threads.is_empty() || curr_threads.iter().all(|t| t.start_byte >= m.start))
+                    && (m.start != m.end || curr_byte > m.start)
+                {
+                    return Some(m);
+                }
+            }
+
+            // Step active threads across character `c`
+            gen = gen.wrapping_add(1);
+            if gen == 0 {
+                visited.fill(0);
+                gen = 1;
+            }
+
+            for t in curr_threads.drain(..) {
+                if let Some(ref m) = best_match {
+                    if t.start_byte > m.start {
+                        continue;
+                    }
+                }
+
+                if t.pc >= self.program.insts.len() {
+                    continue;
+                }
+
+                match &self.program.insts[t.pc] {
+                    inst::char {
+                        c: target_c,
+                        case_insensitive,
+                    } => {
+                        let matched = if *case_insensitive {
+                            c.to_lowercase().eq(target_c.to_lowercase())
+                        } else {
+                            c == *target_c
+                        };
+
+                        if matched {
+                            self.add_thread(
+                                thread {
+                                    pc: t.pc + 1,
+                                    start_byte: t.start_byte,
+                                },
+                                next_byte,
+                                haystack,
+                                &mut next_threads,
+                                &mut visited,
+                                gen,
+                                &mut best_match,
+                            );
+                        }
+                    }
+                    inst::char_class {
+                        ranges,
+                        negated,
+                        case_insensitive,
+                    } => {
+                        let in_ranges = ranges.iter().any(|(s, e)| {
+                            if *case_insensitive {
+                                let mut in_r = false;
+                                for lc in c.to_lowercase() {
+                                    for ls in s.to_lowercase() {
+                                        for le in e.to_lowercase() {
+                                            if lc >= ls && lc <= le {
+                                                in_r = true;
+                                            }
+                                        }
+                                    }
+                                }
+                                in_r
+                            } else {
+                                c >= *s && c <= *e
+                            }
+                        });
+
+                        let matched = in_ranges != *negated;
+                        if matched {
+                            self.add_thread(
+                                thread {
+                                    pc: t.pc + 1,
+                                    start_byte: t.start_byte,
+                                },
+                                next_byte,
+                                haystack,
+                                &mut next_threads,
+                                &mut visited,
+                                gen,
+                                &mut best_match,
+                            );
+                        }
+                    }
+                    inst::any_char {
+                        dot_matches_newline,
+                    } if (*dot_matches_newline || c != '\n') => {
+                        self.add_thread(
+                            thread {
+                                pc: t.pc + 1,
+                                start_byte: t.start_byte,
+                            },
+                            next_byte,
+                            haystack,
+                            &mut next_threads,
+                            &mut visited,
+                            gen,
+                            &mut best_match,
+                        );
+                    }
+                    _ => {}
+                }
+            }
+
+            std::mem::swap(&mut curr_threads, &mut next_threads);
+        }
+
+        // Final evaluation at end of haystack
+        let curr_byte = haystack.len();
+        if let Some(m) = best_match {
+            if (curr_threads.is_empty() || curr_threads.iter().all(|t| t.start_byte >= m.start))
+                && (m.start != m.end || curr_byte > m.start)
+            {
+                return Some(m);
             }
         }
 

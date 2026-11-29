@@ -59,6 +59,9 @@ pub struct nfa_program {
     pub is_anchored_start: bool,
     /// Whether matching is case-insensitive.
     pub case_insensitive: bool,
+    /// Optional literal prefix extracted from the pattern for fast searching.
+    /// If present, the matcher can use fast string search to find candidate positions.
+    pub literal_prefix: Option<String>,
 }
 
 /// Compiles an AST into an `nfa_program`.
@@ -74,6 +77,7 @@ impl pattern_compiler {
     #[must_use]
     pub fn compile(root: &ast, case_insensitive: bool) -> nfa_program {
         let is_anchored_start = Self::check_anchored_start(root);
+        let literal_prefix = Self::extract_literal_prefix(root);
         let mut comp = Self {
             insts: Vec::new(),
             case_insensitive,
@@ -86,6 +90,49 @@ impl pattern_compiler {
             insts: comp.insts,
             is_anchored_start,
             case_insensitive,
+            literal_prefix,
+        }
+    }
+
+    /// Extracts a literal prefix from the AST if the pattern starts with consecutive literals.
+    /// Returns None if the pattern starts with a non-literal construct (anchor, quantifier, alternation, etc.).
+    fn extract_literal_prefix(root: &ast) -> Option<String> {
+        let mut prefix = String::new();
+        Self::collect_leading_literals(root, &mut prefix);
+        if prefix.is_empty() {
+            None
+        } else {
+            Some(prefix)
+        }
+    }
+
+    /// Recursively collects leading literal characters from the AST.
+    /// Stops at the first non-literal node (quantifier, alternation, anchor, char_class, any_char, etc.).
+    fn collect_leading_literals(node: &ast, prefix: &mut String) {
+        match node {
+            ast::literal(c) => {
+                prefix.push(*c);
+            }
+            ast::concat(nodes) => {
+                for n in nodes {
+                    let before_len = prefix.len();
+                    Self::collect_leading_literals(n, prefix);
+                    // If we didn't add anything, this node wasn't a pure leading literal sequence
+                    if prefix.len() == before_len {
+                        break;
+                    }
+                }
+            }
+            ast::group(inner) => {
+                Self::collect_leading_literals(inner, prefix);
+            }
+            // Stop at any other node type - these break the literal prefix
+            ast::empty
+            | ast::char_class { .. }
+            | ast::any_char
+            | ast::anchor(_)
+            | ast::alternation(_)
+            | ast::repetition { .. } => {}
         }
     }
 
