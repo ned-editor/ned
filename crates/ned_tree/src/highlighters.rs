@@ -127,6 +127,11 @@ impl syntax_highlighter {
     ///
     /// Only lines at or above `dirty_from` are re-projected; lines below it keep their
     /// cached spans because an edit at `dirty_from` cannot change earlier lines.
+    ///
+    /// This function handles grammar lookup, tree parsing, and span projection in one
+    /// pass; splitting it would require re-passing the buffer and grammar through
+    /// multiple helpers without improving clarity.
+    #[allow(clippy::too_many_lines)]
     fn reparse(&mut self, buffer: &rope) {
         let from = self.dirty_from;
         self.dirty_from = CLEAN;
