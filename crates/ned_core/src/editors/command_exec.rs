@@ -4,6 +4,7 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
+use ned_config::theme;
 use ned_text::selection;
 
 use crate::command_parser::{editor_command, parse_command};
@@ -298,9 +299,18 @@ pub fn execute_command(ed: &mut editor, cmd_str: &str) {
         }
         Ok(editor_command::theme(name_opt)) => {
             if let Some(name) = name_opt {
-                ed.status_message = Some(format!("theme set to {name}"));
+                match theme::load(&name) {
+                    Ok(loaded) => {
+                        ed.config.theme = loaded;
+                        ed.config.editor.theme = name.clone();
+                        ed.status_message = Some(format!("theme set to {name}"));
+                    }
+                    Err(e) => {
+                        ed.status_message = Some(format!("failed to load theme '{name}': {e}"));
+                    }
+                }
             } else {
-                ed.status_message = Some("current theme: default".to_string());
+                ed.status_message = Some(format!("current theme: {}", ed.config.editor.theme));
             }
         }
         Ok(editor_command::format) => {
