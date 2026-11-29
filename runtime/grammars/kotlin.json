@@ -1,0 +1,87 @@
+{
+  "name": "kotlin",
+  "file_types": ["kt", "kts"],
+  "line_comment": "//",
+  "block_comment": ["/*", "*/"],
+  "keywords": [
+    "abstract", "actual", "annotation", "as", "break", "by", "catch", "class",
+    "companion", "const", "constructor", "continue", "crossinline", "data",
+    "delegate", "do", "dynamic", "else", "enum", "expect", "external", "false",
+    "field", "file", "finally", "for", "fun", "get", "if", "import", "in",
+    "infix", "init", "inline", "inner", "interface", "internal", "is", "lateinit",
+    "noinline", "null", "object", "open", "operator", "out", "override", "package",
+    "param", "private", "property", "protected", "public", "reified", "return",
+    "sealed", "set", "super", "suspend", "tailrec", "this", "throw", "true",
+    "try", "typealias", "typeof", "val", "variable", "var", "when", "where",
+    "while"
+  ],
+  "control_keywords": [
+    "break", "continue", "do", "else", "for", "if", "return", "try", "when",
+    "while"
+  ],
+  "function_keywords": ["fun"],
+  "builtin_types": [
+    "Array", "Boolean", "Byte", "Char", "Double", "Float", "Int", "Long",
+    "Short", "String", "Unit", "Nothing"
+  ],
+  "raw_strings": true,
+  "triple_strings": false,
+  "rules": [
+    {
+      "type": "span",
+      "begin": "/*",
+      "end": "*/",
+      "kind": "comment_block",
+      "multiline": true,
+      "nested": true
+    },
+    {
+      "type": "span",
+      "begin": "//",
+      "end": "\n",
+      "kind": "comment_line",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "\"\"\"",
+      "end": "\"\"\"",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": true
+    },
+    {
+      "type": "span",
+      "begin": "\"",
+      "end": "\"",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "'",
+      "end": "'",
+      "kind": "char_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "pattern",
+      "prefix": "@",
+      "body": "ident",
+      "kind": "attribute"
+    },
+    {
+      "type": "pattern",
+      "prefix": "$",
+      "body": "ident",
+      "kind": "variable_name"
+    },
+    {
+      "type": "pattern",
+      "body": "digits",
+      "kind": "number_literal"
+    }
+  ]
+}
