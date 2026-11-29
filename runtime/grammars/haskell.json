@@ -1,0 +1,51 @@
+{
+  "name": "haskell",
+  "file_types": ["hs"],
+  "line_comment": "--",
+  "block_comment": ["{-", "-}"],
+  "keywords": [
+    "as", "case", "class", "data", "default", "deriving", "do", "else",
+    "foreign", "if", "import", "in", "infix", "infixl", "infixr", "instance",
+    "let", "module", "newtype", "of", "then", "type", "where", "_"
+  ],
+  "control_keywords": [
+    "case", "do", "else", "if", "let", "then", "where"
+  ],
+  "function_keywords": [],
+  "builtin_types": [
+    "Bool", "Char", "Double", "Float", "Int", "Integer", "Maybe", "Ordering",
+    "String", "Either", "IO"
+  ],
+  "raw_strings": false,
+  "triple_strings": false,
+  "rules": [
+    {
+      "type": "span",
+      "begin": "{-",
+      "end": "-}",
+      "kind": "comment_block",
+      "multiline": true,
+      "nested": true
+    },
+    {
+      "type": "span",
+      "begin": "--",
+      "end": "\n",
+      "kind": "comment_line",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "\"",
+      "end": "\"",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "pattern",
+      "body": "digits",
+      "kind": "number_literal"
+    }
+  ]
+}
