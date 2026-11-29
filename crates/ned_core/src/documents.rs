@@ -233,11 +233,10 @@ impl document {
 
         let first_changed_line = changes
             .first_changed_char()
-            .map(|char_offset| {
+            .map_or(0, |char_offset| {
                 let byte_offset = self.text.char_to_byte(char_offset);
                 self.text.byte_to_line(byte_offset)
-            })
-            .unwrap_or(0);
+            });
         self.highlighter.invalidate_from(first_changed_line);
         self.history.commit(
             changes.clone(),

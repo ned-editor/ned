@@ -77,12 +77,10 @@ pub fn insert_char_pair(ed: &mut editor, ch: char) {
                 // covering the closer character. A backward range would cover the closer,
                 // causing subsequent edits (e.g. `insert_string` in `insert_newline`) to
                 // delete it before inserting new text.
-                if r.anchor == r.head {
-                    range::point(new_head)
-                } else if r.anchor > r.head {
-                    range::new(new_head, r.anchor)
-                } else {
-                    range::new(r.anchor, new_head)
+                match r.anchor.cmp(&r.head) {
+                    std::cmp::Ordering::Equal => range::point(new_head),
+                    std::cmp::Ordering::Greater => range::new(new_head, r.anchor),
+                    std::cmp::Ordering::Less => range::new(r.anchor, new_head),
                 }
             })
             .collect();
