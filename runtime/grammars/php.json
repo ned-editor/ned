@@ -1,0 +1,86 @@
+{
+  "name": "php",
+  "file_types": ["php"],
+  "line_comment": "//",
+  "block_comment": ["/*", "*/"],
+  "keywords": [
+    "abstract", "and", "array", "as", "break", "callable", "case", "catch",
+    "class", "clone", "const", "continue", "declare", "default", "do",
+    "echo", "else", "elseif", "empty", "enddeclare", "endfor", "endforeach",
+    "endif", "endswitch", "endwhile", "enum", "extends", "false", "final",
+    "finally", "fn", "for", "foreach", "function", "global", "goto", "if",
+    "implements", "include", "include_once", "instanceof", "insteadof",
+    "interface", "isset", "list", "match", "namespace", "new", "or",
+    "private", "protected", "public", "readonly", "require", "require_once",
+    "return", "self", "static", "switch", "throw", "trait", "true", "try",
+    "use", "var", "while", "xor", "yield"
+  ],
+  "control_keywords": [
+    "break", "case", "continue", "default", "do", "else", "elseif", "for",
+    "foreach", "goto", "if", "return", "switch", "throw", "try", "while"
+  ],
+  "function_keywords": ["function", "fn"],
+  "builtin_types": [
+    "array", "bool", "callable", "float", "int", "iterable", "mixed", "null",
+    "object", "resource", "string", "void"
+  ],
+  "raw_strings": false,
+  "triple_strings": false,
+  "rules": [
+    {
+      "type": "span",
+      "begin": "/*",
+      "end": "*/",
+      "kind": "comment_block",
+      "multiline": true,
+      "nested": false
+    },
+    {
+      "type": "span",
+      "begin": "//",
+      "end": "\n",
+      "kind": "comment_line",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "#",
+      "end": "\n",
+      "kind": "comment_line",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "\"",
+      "end": "\"",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "'",
+      "end": "'",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "pattern",
+      "prefix": "$",
+      "body": "ident",
+      "kind": "variable_name"
+    },
+    {
+      "type": "pattern",
+      "prefix": "@",
+      "body": "ident",
+      "kind": "attribute"
+    },
+    {
+      "type": "pattern",
+      "body": "digits",
+      "kind": "number_literal"
+    }
+  ]
+}
