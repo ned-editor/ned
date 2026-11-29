@@ -1,0 +1,88 @@
+{
+  "name": "cpp",
+  "file_types": ["cpp", "cc", "cxx", "hpp", "hh", "hxx"],
+  "line_comment": "//",
+  "block_comment": ["/*", "*/"],
+  "keywords": [
+    "alignas", "alignof", "and", "and_eq", "asm", "atomic_cancel", "atomic_commit",
+    "atomic_noexcept", "auto", "bitand", "bitor", "bool", "break", "case",
+    "catch", "char", "char8_t", "char16_t", "char32_t", "class", "compl",
+    "concept", "const", "const_cast", "constexpr", "continue", "co_await",
+    "co_return", "co_yield", "decltype", "default", "delete", "do", "double",
+    "dynamic_cast", "else", "enum", "explicit", "export", "extern", "false",
+    "float", "for", "friend", "goto", "if", "import", "inline", "int", "long",
+    "module", "mutable", "namespace", "new", "noexcept", "not", "not_eq",
+    "nullptr", "operator", "or", "or_eq", "private", "protected", "public",
+    "register", "reinterpret_cast", "requires", "return", "short", "signed",
+    "sizeof", "static", "static_assert", "static_cast", "struct", "switch",
+    "template", "this", "thread_local", "throw", "true", "try", "typedef",
+    "typeid", "typename", "union", "unsigned", "using", "virtual", "void",
+    "volatile", "wchar_t", "while", "xor", "xor_eq"
+  ],
+  "control_keywords": [
+    "break", "case", "continue", "default", "do", "else", "for", "goto",
+    "if", "return", "switch", "try", "throw", "while"
+  ],
+  "function_keywords": [],
+  "builtin_types": [
+    "bool", "char", "char8_t", "char16_t", "char32_t", "double", "float",
+    "int", "long", "short", "signed", "unsigned", "void", "wchar_t",
+    "size_t", "ptrdiff_t", "nullptr_t"
+  ],
+  "raw_strings": true,
+  "triple_strings": false,
+  "rules": [
+    {
+      "type": "span",
+      "begin": "/*",
+      "end": "*/",
+      "kind": "comment_block",
+      "multiline": true,
+      "nested": false
+    },
+    {
+      "type": "span",
+      "begin": "//",
+      "end": "\n",
+      "kind": "comment_line",
+      "multiline": false
+    },
+    {
+      "type": "paired_span",
+      "prefix": "R",
+      "repeat_char": "(",
+      "min_repeats": 0,
+      "open": "\"",
+      "close": "\"",
+      "kind": "string_literal"
+    },
+    {
+      "type": "span",
+      "begin": "\"",
+      "end": "\"",
+      "kind": "string_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "'",
+      "end": "'",
+      "kind": "char_literal",
+      "escape": "\\",
+      "multiline": false
+    },
+    {
+      "type": "span",
+      "begin": "#",
+      "end": "\n",
+      "kind": "attribute",
+      "multiline": false
+    },
+    {
+      "type": "pattern",
+      "body": "digits",
+      "kind": "number_literal"
+    }
+  ]
+}
