@@ -70,7 +70,14 @@ pub fn insert_char_pair(ed: &mut editor, ch: char) {
             .iter()
             .map(|r| {
                 let new_head = r.head.saturating_sub(1);
-                if r.anchor > r.head {
+                // For point selections (the common insert-mode case), collapse to a point
+                // at `new_head` so the cursor sits between the opener and closer without
+                // covering the closer character. A backward range would cover the closer,
+                // causing subsequent edits (e.g. `insert_string` in `insert_newline`) to
+                // delete it before inserting new text.
+                if r.anchor == r.head {
+                    range::point(new_head)
+                } else if r.anchor > r.head {
                     range::new(new_head, r.anchor)
                 } else {
                     range::new(r.anchor, new_head)
