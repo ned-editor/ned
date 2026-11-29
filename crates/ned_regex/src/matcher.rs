@@ -183,10 +183,12 @@ impl<'a> pattern_matcher<'a> {
                 match &self.program.insts[t.pc] {
                     inst::char {
                         c: target_c,
+                        folded,
                         case_insensitive,
                     } => {
                         let matched = if *case_insensitive {
-                            c.to_lowercase().eq(target_c.to_lowercase())
+                            // Use precomputed folded character for fast comparison
+                            c.to_ascii_lowercase() == *folded
                         } else {
                             c == *target_c
                         };
@@ -208,26 +210,19 @@ impl<'a> pattern_matcher<'a> {
                     }
                     inst::char_class {
                         ranges,
+                        folded_ranges,
                         negated,
                         case_insensitive,
                     } => {
-                        let in_ranges = ranges.iter().any(|(s, e)| {
-                            if *case_insensitive {
-                                let mut in_r = false;
-                                for lc in c.to_lowercase() {
-                                    for ls in s.to_lowercase() {
-                                        for le in e.to_lowercase() {
-                                            if lc >= ls && lc <= le {
-                                                in_r = true;
-                                            }
-                                        }
-                                    }
-                                }
-                                in_r
-                            } else {
-                                c >= *s && c <= *e
-                            }
-                        });
+                        let in_ranges = if *case_insensitive {
+                            // Use precomputed folded ranges
+                            folded_ranges.iter().any(|(s, e)| {
+                                let lc = c.to_ascii_lowercase();
+                                lc >= *s && lc <= *e
+                            })
+                        } else {
+                            ranges.iter().any(|(s, e)| c >= *s && c <= *e)
+                        };
 
                         let matched = in_ranges != *negated;
                         if matched {
@@ -360,10 +355,12 @@ impl<'a> pattern_matcher<'a> {
                 match &self.program.insts[t.pc] {
                     inst::char {
                         c: target_c,
+                        folded,
                         case_insensitive,
                     } => {
                         let matched = if *case_insensitive {
-                            c.to_lowercase().eq(target_c.to_lowercase())
+                            // Use precomputed folded character for fast comparison
+                            c.to_ascii_lowercase() == *folded
                         } else {
                             c == *target_c
                         };
@@ -385,26 +382,19 @@ impl<'a> pattern_matcher<'a> {
                     }
                     inst::char_class {
                         ranges,
+                        folded_ranges,
                         negated,
                         case_insensitive,
                     } => {
-                        let in_ranges = ranges.iter().any(|(s, e)| {
-                            if *case_insensitive {
-                                let mut in_r = false;
-                                for lc in c.to_lowercase() {
-                                    for ls in s.to_lowercase() {
-                                        for le in e.to_lowercase() {
-                                            if lc >= ls && lc <= le {
-                                                in_r = true;
-                                            }
-                                        }
-                                    }
-                                }
-                                in_r
-                            } else {
-                                c >= *s && c <= *e
-                            }
-                        });
+                        let in_ranges = if *case_insensitive {
+                            // Use precomputed folded ranges
+                            folded_ranges.iter().any(|(s, e)| {
+                                let lc = c.to_ascii_lowercase();
+                                lc >= *s && lc <= *e
+                            })
+                        } else {
+                            ranges.iter().any(|(s, e)| c >= *s && c <= *e)
+                        };
 
                         let matched = in_ranges != *negated;
                         if matched {

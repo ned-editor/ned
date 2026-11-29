@@ -9,6 +9,9 @@ pub enum inst {
     char {
         /// Target character to match.
         c: char,
+        /// Pre-computed case-folded version of `c` for case-insensitive matching.
+        /// Only used when `case_insensitive` is true.
+        folded: char,
         /// Whether comparison ignores casing differences.
         case_insensitive: bool,
     },
@@ -16,6 +19,9 @@ pub enum inst {
     char_class {
         /// Character ranges `(start, end)`.
         ranges: Vec<(char, char)>,
+        /// Pre-computed case-folded ranges for case-insensitive matching.
+        /// Only used when `case_insensitive` is true.
+        folded_ranges: Vec<(char, char)>,
         /// Whether the character class is negated (`[^...]`).
         negated: bool,
         /// Whether comparison ignores casing differences.
@@ -159,14 +165,22 @@ impl pattern_compiler {
         match node {
             ast::empty => {}
             ast::literal(c) => {
+                let folded = if self.case_insensitive { c.to_ascii_lowercase() } else { *c };
                 self.insts.push(inst::char {
                     c: *c,
+                    folded,
                     case_insensitive: self.case_insensitive,
                 });
             }
             ast::char_class { ranges, negated } => {
+                let folded_ranges = if self.case_insensitive {
+                    ranges.iter().map(|(s, e)| (s.to_ascii_lowercase(), e.to_ascii_lowercase())).collect()
+                } else {
+                    Vec::new()
+                };
                 self.insts.push(inst::char_class {
                     ranges: ranges.clone(),
+                    folded_ranges,
                     negated: *negated,
                     case_insensitive: self.case_insensitive,
                 });
