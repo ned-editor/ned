@@ -83,6 +83,8 @@ jobs:
     name: create release with git log
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
