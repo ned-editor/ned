@@ -2,19 +2,18 @@
 //! yokio-based terminal input watcher with zero-dependency ansi tokenization.
 
 use super::events::{AppEvent, Event};
-#[cfg(unix)]
 use super::parser::{parse_csi, parse_esc, parse_key};
 use crate::prelude::Point;
 use crate::sys::Control;
+#[cfg(windows)]
+use crate::sys::console;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 #[cfg(unix)]
 use std::fs;
 use std::io;
-#[cfg(unix)]
 use std::io::Read;
-#[cfg(unix)]
 use yokio::io::{Interest, Mode, Watch};
 
 /// Write end of the resize notification pipe (Unix only).
@@ -63,8 +62,7 @@ pub fn query_terminal_size() -> io::Result<Point> {
 
 /// watcher handle for terminal input events.
 pub struct InputWatcher {
-    /// Yokio watcher for terminal input readiness (Unix only).
-    #[cfg(unix)]
+    /// Yokio watcher for terminal input readiness.
     _watch: Watch,
     /// Optional yokio watcher for terminal resize signals (Unix only).
     #[cfg(unix)]
@@ -87,19 +85,31 @@ pub fn watch_terminal_input<A: AppEvent, F: FnMut(io::Result<Event<A>>) + 'stati
     let initial_size = query_terminal_size().unwrap_or_default();
     let last_size = Rc::new(Cell::new(initial_size));
 
-    #[cfg(unix)]
     let reader = control
         .input()
         .try_clone()
-        .or_else(|_| fs::File::open("/dev/tty"))
-        .or_else(|_| unsafe {
-            let fd = libc::dup(libc::STDIN_FILENO);
-            if fd < 0 {
-                Err(io::Error::last_os_error())
-            } else {
-                use std::os::unix::io::FromRawFd;
-                Ok(fs::File::from_raw_fd(fd))
-            }
+        .or_else(|_| {
+            #[cfg(unix)]
+            return fs::File::open("/dev/tty");
+            #[cfg(windows)]
+            return console::open_console(false);
+        })
+        .or_else(|_| {
+            #[cfg(unix)]
+            return unsafe {
+                let fd = libc::dup(libc::STDIN_FILENO);
+                if fd < 0 {
+                    Err(io::Error::last_os_error())
+                } else {
+                    use std::os::unix::io::FromRawFd;
+                    Ok(fs::File::from_raw_fd(fd))
+                }
+            };
+            #[cfg(windows)]
+            return Err(io::Error::new(
+                io::ErrorKind::Other,
+                "no console handle",
+            ));
         })?;
 
     #[cfg(unix)]
@@ -112,7 +122,6 @@ pub fn watch_terminal_input<A: AppEvent, F: FnMut(io::Result<Event<A>>) + 'stati
         }
     }
 
-    #[cfg(unix)]
     let watch = {
         let mut read_copy = reader.try_clone()?;
         let mut raw_buf = [0u8; 1024];
@@ -126,7 +135,7 @@ pub fn watch_terminal_input<A: AppEvent, F: FnMut(io::Result<Event<A>>) + 'stati
             .mode(Mode::Edge)
             .start(move |ready| {
                 if ready.is_readable() {
-                    // Check if window size changed (essential for Windows and fallback on Unix)
+                    // Check if window size changed
                     if let Ok(current_size) = query_terminal_size() {
                         if current_size.col > 0
                             && current_size.row > 0
@@ -220,7 +229,6 @@ pub fn watch_terminal_input<A: AppEvent, F: FnMut(io::Result<Event<A>>) + 'stati
     };
 
     Ok(InputWatcher {
-        #[cfg(unix)]
         _watch: watch,
         #[cfg(unix)]
         _resize_watch: resize_watch,
@@ -228,7 +236,6 @@ pub fn watch_terminal_input<A: AppEvent, F: FnMut(io::Result<Event<A>>) + 'stati
 }
 
 /// parses pending buffer by discovering ansi boundaries and invoking callbacks.
-#[cfg(unix)]
 fn parse_pending_buffer<A: AppEvent, F: FnMut(io::Result<Event<A>>)>(
     buffer: &mut Vec<u8>,
     raw_mode: bool,

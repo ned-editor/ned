@@ -2,8 +2,7 @@
 
 /// input event models.
 pub mod events;
-/// ansi escape sequence parser (Unix only; yokio watcher is Unix-only).
-#[cfg(unix)]
+/// ansi escape sequence parser (shared; yokio watcher is cross-platform).
 pub mod parser;
 /// yokio-based input watcher.
 pub mod watcher;
