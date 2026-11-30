@@ -40,43 +40,57 @@ jobs:
         run: cargo clippy --workspace --all-targets
 
   build:
-    name: build binary (${{ matrix.target }})
+    name: build all targets
     needs: verify
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            target: x86_64-unknown-linux-gnu
-            artifact: ned-ubuntu-latest
-            binary: ned
-          - os: windows-latest
-            target: x86_64-pc-windows-gnu
-            artifact: ned-windows-latest
-            binary: ned.exe
-          - os: macos-latest
-            target: x86_64-apple-darwin
-            artifact: ned-macos-latest
-            binary: ned
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Install Rust (stable)
+      - name: Install Rust (stable + cross targets)
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          targets: >-
+            x86_64-unknown-linux-gnu,
+            aarch64-unknown-linux-gnu,
+            x86_64-apple-darwin,
+            aarch64-apple-darwin,
+            x86_64-pc-windows-msvc,
+            aarch64-pc-windows-msvc
 
-      - name: Build release binary
-        run: cargo build --release --bin ned --target ${{ matrix.target }}
+      - name: Install zig, cargo-zigbuild, and cargo-xwin
+        uses: taiki-e/install-action@v2
+        with:
+          tool: zig,cargo-zigbuild,cargo-xwin
 
-      - name: Upload binary artifact
+      - name: Build Linux and macOS targets (cargo-zigbuild)
+        run: |
+          mkdir -p dist
+          for target in \
+            x86_64-unknown-linux-gnu \
+            aarch64-unknown-linux-gnu \
+            x86_64-apple-darwin \
+            aarch64-apple-darwin; do
+            cargo zigbuild --release --bin ned --target "$target"
+            cp "target/$target/release/ned" "dist/ned-$target"
+          done
+
+      - name: Build Windows targets (cargo-xwin)
+        run: |
+          mkdir -p dist
+          for target in \
+            x86_64-pc-windows-msvc \
+            aarch64-pc-windows-msvc; do
+            cargo xwin build --release --bin ned --target "$target"
+            cp "target/$target/release/ned.exe" "dist/ned-$target.exe"
+          done
+
+      - name: Upload binary artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact }}
-          path: target/${{ matrix.target }}/release/${{ matrix.binary }}
+          name: ned-binaries
+          path: dist/*
           overwrite: true
 
   release:
@@ -91,21 +105,10 @@ jobs:
           fetch-depth: 0
 
       - name: Download binaries from all targets
-        run: |
-          mkdir -p dist
-
-      - uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v4
         with:
-          name: ned-ubuntu-latest
-          path: dist/ubuntu-latest
-      - uses: actions/download-artifact@v4
-        with:
-          name: ned-windows-latest
-          path: dist/windows-latest
-      - uses: actions/download-artifact@v4
-        with:
-          name: ned-macos-latest
-          path: dist/macos-latest
+          name: ned-binaries
+          path: dist
 
       - name: Generate changelog from complete git log
         id: changelog
@@ -140,7 +143,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload "${GITHUB_REF_NAME}" \
-            dist/ubuntu-latest/ned \
-            dist/windows-latest/ned.exe \
-            dist/macos-latest/ned
+          gh release upload "${GITHUB_REF_NAME}" dist/*
