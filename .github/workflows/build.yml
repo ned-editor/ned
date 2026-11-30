@@ -59,10 +59,6 @@ jobs:
             target: x86_64-apple-darwin
             artifact: ned-macos-latest
             binary: ned
-          - os: ubuntu-latest
-            target: aarch64-linux-android
-            artifact: ned-android
-            binary: ned
     steps:
       - uses: actions/checkout@v4
         with:
@@ -72,22 +68,6 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
-
-      - name: Setup Android NDK (Android only)
-        id: setup-ndk
-        if: matrix.target == 'aarch64-linux-android'
-        uses: nttld/setup-ndk@v1
-        with:
-          ndk-version: r27b
-
-      - name: Configure Android linker (Android only)
-        if: matrix.target == 'aarch64-linux-android'
-        run: |
-          mkdir -p .cargo
-          cat > .cargo/config.toml << EOF
-          [target.aarch64-linux-android]
-          linker = "${{ steps.setup-ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android-clang++"
-          EOF
 
       - name: Build release binary
         run: cargo build --release --bin ned --target ${{ matrix.target }}
@@ -124,10 +104,6 @@ jobs:
         with:
           name: ned-macos-latest
           path: dist/macos-latest
-      - uses: actions/download-artifact@v4
-        with:
-          name: ned-android
-          path: dist/android
 
       - name: Generate changelog from complete git log
         id: changelog
@@ -153,5 +129,4 @@ jobs:
             --notes-file changelog.md \
             dist/ubuntu-latest/ned \
             dist/windows-latest/ned.exe \
-            dist/macos-latest/ned \
-            dist/android/ned
+            dist/macos-latest/ned
