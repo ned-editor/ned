@@ -44,66 +44,62 @@ jobs:
         run: cargo clippy --workspace --all-targets
 
   build:
-    name: build all targets
+    name: build binary (${{ matrix.build }})
     needs: verify
-    runs-on: ubuntu-latest
+    env:
+      RUST_BACKTRACE: 1
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - build: x86_64-linux
+            os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            exe: ""
+          - build: aarch64-linux
+            os: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-gnu
+            exe: ""
+          - build: x86_64-macos
+            os: macos-latest
+            target: x86_64-apple-darwin
+            exe: ""
+          - build: aarch64-macos
+            os: macos-latest
+            target: aarch64-apple-darwin
+            exe: ""
+          - build: x86_64-windows
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            exe: ".exe"
+          - build: aarch64-windows
+            os: windows-11-arm
+            target: aarch64-pc-windows-msvc
+            exe: ".exe"
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Install Rust (stable + cross targets)
+      - name: Install Rust (stable)
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: >-
-            x86_64-unknown-linux-gnu,
-            aarch64-unknown-linux-gnu,
-            x86_64-apple-darwin,
-            aarch64-apple-darwin,
-            x86_64-pc-windows-msvc,
-            aarch64-pc-windows-msvc
+          targets: ${{ matrix.target }}
 
-      - name: Setup Zig
-        uses: mlugg/setup-zig@v2
+      - name: Build release binary
+        run: cargo build --release --locked --bin ned --target ${{ matrix.target }}
 
-      - name: Install cargo-zigbuild and cargo-xwin
-        uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-zigbuild,cargo-xwin
-
-      - name: Install LLVM/LLD for cargo-xwin
-        run: sudo apt-get update && sudo apt-get install -y clang lld llvm
-
-      - name: Build Linux and macOS targets (cargo-zigbuild)
-        env:
-          RUST_BACKTRACE: 1
+      - name: Stage binary
+        shell: bash
         run: |
           mkdir -p dist
-          for target in \
-            x86_64-unknown-linux-gnu \
-            aarch64-unknown-linux-gnu \
-            x86_64-apple-darwin \
-            aarch64-apple-darwin; do
-            cargo zigbuild --release --locked --bin ned --target "$target"
-            cp "target/$target/release/ned" "dist/ned-$target"
-          done
+          cp "target/${{ matrix.target }}/release/ned${{ matrix.exe }}" "dist/ned-${{ matrix.target }}${{ matrix.exe }}"
 
-      - name: Build Windows targets (cargo-xwin)
-        env:
-          RUST_BACKTRACE: 1
-        run: |
-          mkdir -p dist
-          for target in \
-            x86_64-pc-windows-msvc \
-            aarch64-pc-windows-msvc; do
-            cargo xwin build --release --locked --bin ned --target "$target"
-            cp "target/$target/release/ned.exe" "dist/ned-$target.exe"
-          done
-
-      - name: Upload binary artifacts
+      - name: Upload binary artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ned-binaries
+          name: ned-${{ matrix.build }}
           path: dist/*
           overwrite: true
 
@@ -121,8 +117,9 @@ jobs:
       - name: Download binaries from all targets
         uses: actions/download-artifact@v4
         with:
-          name: ned-binaries
+          pattern: ned-*
           path: dist
+          merge-multiple: true
 
       - name: Generate changelog from complete git log
         id: changelog
