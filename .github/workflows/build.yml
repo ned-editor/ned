@@ -74,8 +74,9 @@ jobs:
           targets: ${{ matrix.target }}
 
       - name: Setup Android NDK (Android only)
+        id: setup-ndk
         if: matrix.target == 'aarch64-linux-android'
-        uses: actions/setup-ndk@v1
+        uses: nttld/setup-ndk@v1
         with:
           ndk-version: r27b
 
@@ -85,7 +86,7 @@ jobs:
           mkdir -p .cargo
           cat > .cargo/config.toml << EOF
           [target.aarch64-linux-android]
-          linker = "${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android-clang++"
+          linker = "${{ steps.setup-ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android-clang++"
           EOF
 
       - name: Build release binary
