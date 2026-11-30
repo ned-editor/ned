@@ -8,20 +8,17 @@ Terminal input via the yokio-based input watcher works on all Unix platforms. Ra
 
 `ned` cross-compiles for `aarch64-linux-android` in CI. The yokio-based input watcher is active on Android. Runtime behavior on Android has not been verified yet.
 
-## Windows ⚠️ — Compiles, input watcher disabled
+## Windows ✅ — Compiles, runtime input works
 
-`ned` compiles on Windows, but the terminal **input watcher is disabled** on that platform.
+`ned` compiles on Windows and the terminal **input watcher works** at runtime.
 
-**Reason:** yokio's `AsSource` trait (used by `yokio::watcher(...)`) is implemented only for socket types on Windows, not for file/console handles. Passing a console `File` to `yokio::watcher()` fails with:
+**How:** yokio v0.1.4 extends its `AsSource` trait to cover file and console handles on Windows (not just sockets). `yokio::watcher()` now works on console handles via a blocking fallback thread that waits with `WaitForSingleObject` and posts the watcher callback back to the event loop via `Handle::post()`. `Watch::cancel()` stops the fallback thread through a new `cancelled: Arc<AtomicBool>` field on `WatchEntry`.
 
-```
-E0277: the trait bound `&File: AsRawSocket` is not satisfied
-E0599: `interest` is a private field, not a method
-```
+As a result, the `#[cfg(unix)]` gate on the yokio watcher in `crates/ned_tui/src/input/watcher.rs` has been lifted. `InputWatcher` registers input readiness on Windows and keystrokes are delivered at runtime.
 
-As a result, the yokio watcher setup is gated behind `#[cfg(unix)]` in `crates/ned_tui/src/input/watcher.rs`. On Windows, `InputWatcher` exists but no input readiness watcher is registered, so keystrokes are not delivered at runtime.
-
-**Planned fix:** yokio is my custom-made runtime crate. I will add Windows support for `AsSource` on console/file handles soon, after which the `#[cfg(unix)]` restriction on the watcher can be lifted and Windows terminal input will work.
+| Platform | Socket watcher | File/console watcher |
+|----------|---------------|---------------------|
+| Windows  | ✅ WSAPoll    | ✅ thread + WaitForSingleObject |
 
 ## Summary
 
@@ -30,4 +27,4 @@ As a result, the yokio watcher setup is gated behind `#[cfg(unix)]` in `crates/n
 | Linux | ✅ | ✅ | Full support |
 | macOS | ✅ | ✅ | Full support |
 | Android | ✅ | ⚠️ | Builds; runtime unverified |
-| Windows | ✅ | ❌ | Watcher disabled until yokio gains `AsSource` for file handles |
+| Windows | ✅ | ✅ | Watcher enabled via yokio 0.1.4 file-handle support |
