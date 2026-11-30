@@ -5,6 +5,10 @@ on:
     tags:
       - 'v*'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   verify:
     name: verify version, check & clippy
@@ -59,12 +63,20 @@ jobs:
             x86_64-pc-windows-msvc,
             aarch64-pc-windows-msvc
 
-      - name: Install zig, cargo-zigbuild, and cargo-xwin
+      - name: Setup Zig
+        uses: mlugg/setup-zig@v2
+
+      - name: Install cargo-zigbuild and cargo-xwin
         uses: taiki-e/install-action@v2
         with:
-          tool: zig,cargo-zigbuild,cargo-xwin
+          tool: cargo-zigbuild,cargo-xwin
+
+      - name: Install LLVM/LLD for cargo-xwin
+        run: sudo apt-get update && sudo apt-get install -y clang lld llvm
 
       - name: Build Linux and macOS targets (cargo-zigbuild)
+        env:
+          RUST_BACKTRACE: 1
         run: |
           mkdir -p dist
           for target in \
@@ -72,17 +84,19 @@ jobs:
             aarch64-unknown-linux-gnu \
             x86_64-apple-darwin \
             aarch64-apple-darwin; do
-            cargo zigbuild --release --bin ned --target "$target"
+            cargo zigbuild --release --locked --bin ned --target "$target"
             cp "target/$target/release/ned" "dist/ned-$target"
           done
 
       - name: Build Windows targets (cargo-xwin)
+        env:
+          RUST_BACKTRACE: 1
         run: |
           mkdir -p dist
           for target in \
             x86_64-pc-windows-msvc \
             aarch64-pc-windows-msvc; do
-            cargo xwin build --release --bin ned --target "$target"
+            cargo xwin build --release --locked --bin ned --target "$target"
             cp "target/$target/release/ned.exe" "dist/ned-$target.exe"
           done
 
