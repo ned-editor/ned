@@ -73,11 +73,20 @@ jobs:
         with:
           targets: ${{ matrix.target }}
 
-      - name: Install Android NDK (Android only)
+      - name: Setup Android NDK (Android only)
+        if: matrix.target == 'aarch64-linux-android'
+        uses: actions/setup-ndk@v1
+        with:
+          ndk-version: r27b
+
+      - name: Configure Android linker (Android only)
         if: matrix.target == 'aarch64-linux-android'
         run: |
-          rustup target add aarch64-linux-android
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndisk/25.1.8937393" >> $GITHUB_ENV
+          mkdir -p .cargo
+          cat > .cargo/config.toml << EOF
+          [target.aarch64-linux-android]
+          linker = "${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android-clang++"
+          EOF
 
       - name: Build release binary
         run: cargo build --release --bin ned --target ${{ matrix.target }}
