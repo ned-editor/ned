@@ -172,6 +172,11 @@ pub fn run_with_config<P: AsRef<std::path::Path>>(
                 return;
             }
 
+            // Poll LSP servers for new diagnostics
+            if app.ed.poll_lsp() {
+                let _ = app.render();
+            }
+
             let _ = app.render();
         })?
     };

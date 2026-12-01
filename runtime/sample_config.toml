@@ -184,12 +184,17 @@ preview-max-bytes = 1048576
 
 # --- editor.lsp --------------------------------------------------------------
 # Language Server Protocol integration options.
+#
+# LSP is disabled by default. Set enabled = true to activate the language
+# server client. You must also configure a language server per language in
+# runtime/languages.toml or ~/.ned/languages.toml via the
+# [[language]] language_server table.
 
 [editor.lsp]
 
 # Whether LSP client integration is enabled.
-# Default: true
-enabled = true
+# Default: false
+enabled = false
 
 # Display diagnostics published by the server.
 # Default: true
