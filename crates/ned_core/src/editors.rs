@@ -1079,9 +1079,6 @@ impl editor {
 
         doc.set_selection(new_sel);
         self.ensure_active_cursor_visible();
-
-        // Notify LSP server of document change
-        self.notify_lsp_did_change(self.active_doc_id);
     }
 
     /// Inserts a newline with auto-indentation and comment continuation.

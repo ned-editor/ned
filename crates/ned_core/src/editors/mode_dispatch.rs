@@ -10,11 +10,20 @@ use crate::editors::insert_record_op;
 /// Returns `true` if the key event was handled and may require screen redraw.
 pub fn handle_key(ed: &mut editor, ev: key_event) -> bool {
     ed.hover_popup = None;
-    if ed.mode == mode::insert {
-        return handle_insert_key(ed, ev);
+    let before_version = ed.active_doc().version();
+    let handled = if ed.mode == mode::insert {
+        handle_insert_key(ed, ev)
+    } else {
+        handle_modal_key(ed, ev)
+    };
+    // Notify the LSP server whenever the document text actually changed.
+    // This covers insertions, deletions, undo/redo, formatting, comments, etc.
+    // Cursor motions alone do not change the version, so they correctly produce
+    // no didChange notification here.
+    if handled && ed.active_doc().version() != before_version {
+        ed.notify_lsp_did_change(ed.active_doc_id);
     }
-
-    handle_modal_key(ed, ev)
+    handled
 }
 
 /// Dispatches a key event in Insert mode.
