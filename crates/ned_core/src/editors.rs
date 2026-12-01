@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use ::ned_config::{action, key_event, key_trie_node, mode, ned_config};
+use ned_lsp::client as lsp_client;
 use ned_text::{
     apply_motion, direction, extend_line, move_first_non_whitespace, move_horizontally,
     move_find_char, move_line_end, move_line_start, move_long_word_backward, move_long_word_end,
@@ -141,6 +142,8 @@ pub struct editor {
     pub(crate) next_doc_id: usize,
     /// Next view identifier to assign.
     pub(crate) next_view_id: usize,
+    /// Active language server clients keyed by language name.
+    pub lsp_clients: HashMap<String, lsp_client>,
 }
 
 impl editor {
@@ -192,6 +195,7 @@ impl editor {
             exit_code: None,
             next_doc_id: 2,
             next_view_id: 2,
+            lsp_clients: HashMap::new(),
         }
     }
 
@@ -235,6 +239,7 @@ impl editor {
 
         self.ensure_active_cursor_visible();
         git_ops::refresh_diff(self, doc_id);
+        self.start_lsp_for_doc(doc_id);
         Ok(doc_id)
     }
 
@@ -735,11 +740,13 @@ impl editor {
 
             // --- File operations ---
             action::write => {
+                let doc_id = self.active_doc_id;
                 let res = self.active_doc_mut().save();
                 match res {
                     Ok(()) => {
                         self.status_message = Some("written".to_string());
-                        git_ops::refresh_diff(self, self.active_doc_id);
+                        git_ops::refresh_diff(self, doc_id);
+                        self.notify_lsp_did_save(doc_id);
                     }
                     Err(e) => self.status_message = Some(format!("write error: {e}")),
                 }
@@ -781,12 +788,22 @@ impl editor {
                 self.status_message = Some("register: ".to_string());
             }
             // --- Language & editor actions ---
-            action::delete_word_backward
-            | action::goto_next_diag
-            | action::goto_prev_diag
-            | action::hover
-            | action::goto_definition
-            | action::goto_reference => {}
+            action::delete_word_backward => {}
+            action::goto_next_diag => {
+                self.goto_diagnostic(true);
+            }
+            action::goto_prev_diag => {
+                self.goto_diagnostic(false);
+            }
+            action::hover => {
+                self.request_hover();
+            }
+            action::goto_definition => {
+                self.request_definition();
+            }
+            action::goto_reference => {
+                self.status_message = Some("go-to-reference not yet implemented".to_string());
+            }
             action::goto_next_hunk => {
                 self.goto_next_hunk();
             }
@@ -1062,6 +1079,9 @@ impl editor {
 
         doc.set_selection(new_sel);
         self.ensure_active_cursor_visible();
+
+        // Notify LSP server of document change
+        self.notify_lsp_did_change(self.active_doc_id);
     }
 
     /// Inserts a newline with auto-indentation and comment continuation.
@@ -1352,11 +1372,345 @@ impl editor {
         self.ensure_active_cursor_visible();
     }
 
-    /// Document change notification (no-op retained for pure editor compatibility).
-    #[inline]
-    pub fn notify_lsp_did_change(&self, _doc_id: document_id) {}
+    /// Starts or connects the language server for `doc_id`'s language.
+    ///
+    /// Only starts a new server if one isn't already running for that language.
+    /// Respects `editor.lsp.enabled` — does nothing when LSP is disabled.
+    pub fn start_lsp_for_doc(&mut self, doc_id: document_id) {
+        if !self.config.editor.lsp.enabled {
+            return;
+        }
 
-    /// Document save notification (no-op retained for pure editor compatibility).
-    #[inline]
-    pub fn notify_lsp_did_save(&self, _doc_id: document_id) {}
+        let (lang_name, srv_cmd, srv_args, doc_path, doc_text, doc_version) = {
+            let Some(doc) = self.documents.get(&doc_id) else {
+                return;
+            };
+            let Some(lang) = doc.language() else {
+                return;
+            };
+            let Some(lsp_cfg) = &lang.language_server else {
+                return;
+            };
+            let path = match doc.path() {
+                Some(p) => p.to_path_buf(),
+                None => return,
+            };
+            (
+                lang.name.clone(),
+                lsp_cfg.command.clone(),
+                lsp_cfg.args.clone(),
+                path,
+                doc.text().to_string(),
+                doc.version(),
+            )
+        };
+
+        if !self.lsp_clients.contains_key(&lang_name) {
+            let root_path = self
+                .config
+                .languages
+                .find_root_for_path(&doc_path)
+                .map(|p| p.to_string_lossy().to_string());
+            let srv_cfg = ned_lsp::server_config::new(&lang_name, &srv_cmd, srv_args, root_path);
+            match lsp_client::start(srv_cfg) {
+                Ok(c) => {
+                    if c.initialize(std::time::Duration::from_millis(2000)).is_ok() {
+                        let _ = c.initialized();
+                    }
+                    self.lsp_clients.insert(lang_name.clone(), c);
+                }
+                Err(e) => {
+                    self.status_message = Some(format!("failed to start LSP for '{lang_name}': {e}"));
+                    return;
+                }
+            }
+        }
+
+        if let Some(client) = self.lsp_clients.get(&lang_name) {
+            let uri = format!("file://{}", doc_path.to_string_lossy());
+            let _ = client.notify_did_open(&uri, &lang_name, doc_version, &doc_text);
+        }
+    }
+
+    /// Notifies the connected LSP server that `doc_id` contents changed.
+    pub fn notify_lsp_did_change(&self, doc_id: document_id) {
+        if !self.config.editor.lsp.enabled {
+            return;
+        }
+        let Some(doc) = self.documents.get(&doc_id) else {
+            return;
+        };
+        let Some(lang) = doc.language() else {
+            return;
+        };
+        let Some(path) = doc.path() else {
+            return;
+        };
+        if let Some(client) = self.lsp_clients.get(&lang.name) {
+            let uri = format!("file://{}", path.to_string_lossy());
+            let _ = client.notify_did_change(&uri, doc.version(), &doc.text().to_string());
+        }
+    }
+
+    /// Notifies the connected LSP server that `doc_id` was saved.
+    pub fn notify_lsp_did_save(&self, doc_id: document_id) {
+        if !self.config.editor.lsp.enabled {
+            return;
+        }
+        let Some(doc) = self.documents.get(&doc_id) else {
+            return;
+        };
+        let Some(lang) = doc.language() else {
+            return;
+        };
+        let Some(path) = doc.path() else {
+            return;
+        };
+        if let Some(client) = self.lsp_clients.get(&lang.name) {
+            let uri = format!("file://{}", path.to_string_lossy());
+            let _ = client.notify_did_save(&uri);
+        }
+    }
+
+    /// Polls diagnostics from connected LSP clients and assigns them to matching documents.
+    ///
+    /// Returns `true` if any diagnostics were received and applied.
+    pub fn poll_lsp(&mut self) -> bool {
+        if !self.config.editor.lsp.enabled {
+            return false;
+        }
+
+        let mut new_diagnostics: Vec<(String, Vec<ned_lsp::diagnostic>)> = Vec::new();
+
+        for client in self.lsp_clients.values() {
+            while let Some(params) = client.poll_diagnostics() {
+                new_diagnostics.push((params.uri, params.diagnostics));
+            }
+        }
+
+        if new_diagnostics.is_empty() {
+            return false;
+        }
+
+        let mut updated = false;
+        for (uri, diags) in new_diagnostics {
+            let lsp_diags: Vec<crate::diagnostic> = diags
+                .into_iter()
+                .map(|d| crate::diagnostic {
+                    range: crate::diagnostic_range {
+                        start: crate::diagnostic_position {
+                            line: d.range.start.line,
+                            character: d.range.start.character,
+                        },
+                        end: crate::diagnostic_position {
+                            line: d.range.end.line,
+                            character: d.range.end.character,
+                        },
+                    },
+                    severity: d.severity.map(|s| match s {
+                        ned_lsp::protocol::diagnostic_severity::error => {
+                            crate::diagnostic_severity::error
+                        }
+                        ned_lsp::protocol::diagnostic_severity::warning => {
+                            crate::diagnostic_severity::warning
+                        }
+                        ned_lsp::protocol::diagnostic_severity::information => {
+                            crate::diagnostic_severity::information
+                        }
+                        ned_lsp::protocol::diagnostic_severity::hint => {
+                            crate::diagnostic_severity::hint
+                        }
+                    }),
+                    message: d.message,
+                })
+                .collect();
+
+            for doc in self.documents.values_mut() {
+                if let Some(path) = doc.path() {
+                    let doc_uri = format!("file://{}", path.to_string_lossy());
+                    if doc_uri == uri || uri.ends_with(&path.to_string_lossy().to_string()) {
+                        doc.set_diagnostics(lsp_diags.clone());
+                        updated = true;
+                    }
+                }
+            }
+        }
+        updated
+    }
+
+    /// Jumps cursor to the next or previous diagnostic in the active document.
+    #[allow(clippy::cast_possible_truncation)]
+    pub fn goto_diagnostic(&mut self, next: bool) {
+        let doc_id = self.active_doc_id;
+        let (target_line, target_col, msg) = {
+            let Some(doc) = self.documents.get(&doc_id) else {
+                return;
+            };
+            if doc.diagnostics().is_empty() {
+                self.status_message = Some("No diagnostics for this document".to_string());
+                return;
+            }
+            let cursor_char = doc.selection().primary().cursor(doc.text());
+            let cursor_byte = doc.text().char_to_byte(cursor_char);
+            let current_line = doc.text().byte_to_line(cursor_byte) as u32;
+
+            let mut sorted = doc.diagnostics().to_vec();
+            sorted.sort_by_key(|d| (d.range.start.line, d.range.start.character));
+
+            let candidate = if next {
+                sorted
+                    .iter()
+                    .find(|d| d.range.start.line > current_line)
+                    .or_else(|| sorted.first())
+            } else {
+                sorted
+                    .iter()
+                    .rfind(|d| d.range.start.line < current_line)
+                    .or_else(|| sorted.last())
+            };
+
+            match candidate {
+                Some(d) => (
+                    d.range.start.line as usize,
+                    d.range.start.character as usize,
+                    d.message.clone(),
+                ),
+                None => return,
+            }
+        };
+
+        let doc = self.active_doc_mut();
+        let target_line_byte = doc.text().line_to_byte(target_line).unwrap_or(0);
+        let target_line_char = doc.text().byte_to_char(target_line_byte);
+        let target_char = (target_line_char + target_col).min(doc.text().char_len());
+        doc.set_selection(selection::point(target_char));
+        self.ensure_active_cursor_visible();
+        self.status_message = Some(format!("[LSP] {msg}"));
+    }
+
+    /// Queries hover documentation for the symbol under cursor.
+    #[allow(clippy::cast_possible_truncation)]
+    pub fn request_hover(&mut self) {
+        if !self.config.editor.lsp.enabled {
+            self.status_message = Some("LSP is disabled".to_string());
+            return;
+        }
+        let doc = self.active_doc();
+        let lang_name = if let Some(l) = doc.language() {
+            l.name.clone()
+        } else {
+            self.status_message = Some("No language server for this buffer".to_string());
+            return;
+        };
+        let path = match doc.path() {
+            Some(p) => p.to_path_buf(),
+            None => return,
+        };
+
+        let cursor_char = doc.selection().primary().cursor(doc.text());
+        let cursor_byte = doc.text().char_to_byte(cursor_char);
+        let line = doc.text().byte_to_line(cursor_byte);
+        let line_start_byte = doc.text().line_to_byte(line).unwrap_or(0);
+        let line_start_char = doc.text().byte_to_char(line_start_byte);
+        let col = cursor_char.saturating_sub(line_start_char);
+
+        if let Some(client) = self.lsp_clients.get(&lang_name) {
+            let uri = format!("file://{}", path.to_string_lossy());
+            match client.request_hover(
+                &uri,
+                line as u32,
+                col as u32,
+                std::time::Duration::from_millis(500),
+            ) {
+                Ok(Some(h)) => {
+                    let text = match h.contents {
+                        serde_json::Value::String(s) => s,
+                        serde_json::Value::Object(map) => map
+                            .get("value")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("")
+                            .to_string(),
+                        other => other.to_string(),
+                    };
+                    let trimmed = text.trim().to_string();
+                    if trimmed.is_empty() {
+                        self.status_message = Some("No hover information available".to_string());
+                    } else {
+                        self.hover_popup = Some(trimmed);
+                    }
+                }
+                Ok(None) => {
+                    self.status_message = Some("No hover information available".to_string());
+                }
+                Err(e) => {
+                    self.status_message = Some(format!("Hover error: {e}"));
+                }
+            }
+        } else {
+            self.status_message = Some("Language server not connected".to_string());
+        }
+    }
+
+    /// Queries definition location and jumps to it.
+    #[allow(clippy::cast_possible_truncation)]
+    pub fn request_definition(&mut self) {
+        if !self.config.editor.lsp.enabled {
+            self.status_message = Some("LSP is disabled".to_string());
+            return;
+        }
+        let doc = self.active_doc();
+        let lang_name = match doc.language() {
+            Some(l) => l.name.clone(),
+            None => return,
+        };
+        let path = match doc.path() {
+            Some(p) => p.to_path_buf(),
+            None => return,
+        };
+
+        let cursor_char = doc.selection().primary().cursor(doc.text());
+        let cursor_byte = doc.text().char_to_byte(cursor_char);
+        let line = doc.text().byte_to_line(cursor_byte);
+        let line_start_byte = doc.text().line_to_byte(line).unwrap_or(0);
+        let line_start_char = doc.text().byte_to_char(line_start_byte);
+        let col = cursor_char.saturating_sub(line_start_char);
+
+        let target_location = if let Some(client) = self.lsp_clients.get(&lang_name) {
+            let uri = format!("file://{}", path.to_string_lossy());
+            match client.request_definition(
+                &uri,
+                line as u32,
+                col as u32,
+                std::time::Duration::from_millis(500),
+            ) {
+                Ok(Some(locs)) => locs.into_iter().next(),
+                _ => None,
+            }
+        } else {
+            None
+        };
+
+        if let Some(loc) = target_location {
+            let target_path_str = loc.uri.strip_prefix("file://").unwrap_or(&loc.uri);
+            let target_line = loc.range.start.line as usize;
+            let target_col = loc.range.start.character as usize;
+
+            let is_same_file = doc
+                .path()
+                .is_some_and(|p| p.to_string_lossy() == target_path_str);
+            if !is_same_file {
+                let _ = self.open_file(target_path_str);
+            }
+
+            let doc = self.active_doc_mut();
+            let line_byte = doc.text().line_to_byte(target_line).unwrap_or(0);
+            let line_char = doc.text().byte_to_char(line_byte);
+            let target_char = (line_char + target_col).min(doc.text().char_len());
+            doc.set_selection(selection::point(target_char));
+            self.ensure_active_cursor_visible();
+            self.status_message = Some(format!("Jumped to {target_path_str}:{target_line}"));
+        } else {
+            self.status_message = Some("Definition not found".to_string());
+        }
+    }
 }

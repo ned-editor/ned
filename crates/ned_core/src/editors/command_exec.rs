@@ -8,6 +8,7 @@ use ned_config::theme;
 use ned_text::selection;
 
 use crate::command_parser::{editor_command, parse_command};
+use crate::documents::{document_id};
 use crate::editors::editor;
 
 /// Executes an ex-command string parsed from user prompt input.
@@ -72,6 +73,7 @@ pub fn execute_command(ed: &mut editor, cmd_str: &str) {
                 Ok(()) => {
                     ed.status_message = Some("written".to_string());
                     super::git_ops::refresh_diff(ed, doc_id);
+                    ed.notify_lsp_did_save(doc_id);
                 }
                 Err(e) => ed.status_message = Some(format!("write error: {e}")),
             }
@@ -88,6 +90,7 @@ pub fn execute_command(ed: &mut editor, cmd_str: &str) {
                     }
                 }
             }
+            let doc_id = ed.active_doc_id;
             let res = {
                 let doc = ed.active_doc_mut();
                 if let Some(p) = path {
@@ -98,6 +101,7 @@ pub fn execute_command(ed: &mut editor, cmd_str: &str) {
             };
             match res {
                 Ok(()) => {
+                    ed.notify_lsp_did_save(doc_id);
                     ed.should_quit = true;
                 }
                 Err(e) => ed.status_message = Some(format!("write error: {e}")),
@@ -105,6 +109,7 @@ pub fn execute_command(ed: &mut editor, cmd_str: &str) {
         }
         Ok(editor_command::write_all { force }) => {
             let mut errors = Vec::new();
+            let mut saved: Vec<document_id> = Vec::new();
             for (&doc_id, doc) in &mut ed.documents {
                 if doc.is_modified() {
                     if force {
@@ -116,8 +121,13 @@ pub fn execute_command(ed: &mut editor, cmd_str: &str) {
                     }
                     if let Err(e) = doc.save() {
                         errors.push(format!("{doc_id}: {e}"));
+                    } else {
+                        saved.push(doc_id);
                     }
                 }
+            }
+            for doc_id in saved {
+                ed.notify_lsp_did_save(doc_id);
             }
             if errors.is_empty() {
                 ed.status_message = Some("all modified buffers written".to_string());
@@ -127,6 +137,7 @@ pub fn execute_command(ed: &mut editor, cmd_str: &str) {
         }
         Ok(editor_command::write_quit_all { force }) => {
             let mut errors = Vec::new();
+            let mut saved: Vec<document_id> = Vec::new();
             for (&doc_id, doc) in &mut ed.documents {
                 if doc.is_modified() {
                     if force {
@@ -138,8 +149,13 @@ pub fn execute_command(ed: &mut editor, cmd_str: &str) {
                     }
                     if let Err(e) = doc.save() {
                         errors.push(format!("{doc_id}: {e}"));
+                    } else {
+                        saved.push(doc_id);
                     }
                 }
+            }
+            for doc_id in saved {
+                ed.notify_lsp_did_save(doc_id);
             }
             if errors.is_empty() {
                 ed.should_quit = true;
@@ -290,6 +306,7 @@ pub fn execute_command(ed: &mut editor, cmd_str: &str) {
                     Ok(()) => {
                         ed.status_message = Some("written".to_string());
                         super::git_ops::refresh_diff(ed, doc_id);
+                        ed.notify_lsp_did_save(doc_id);
                     }
                     Err(e) => ed.status_message = Some(format!("write error: {e}")),
                 }
