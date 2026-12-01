@@ -99,6 +99,10 @@ pub enum action {
     undo,
     /// Redo previous undone change (`U`).
     redo,
+    /// Step backward in undo history (`Alt-u`).
+    earlier,
+    /// Step forward in undo history (`Alt-U`).
+    later,
     /// Invert letter casing of selection (`~`).
     switch_case,
     /// Convert selection to lowercase (`` ` ``).

@@ -398,6 +398,32 @@ impl editor {
                 let _changed = self.active_doc_mut().redo();
                 self.ensure_active_cursor_visible();
             }
+            action::earlier => {
+                let count = self.count.take().unwrap_or(1);
+                let mut changed = false;
+                for _ in 0..count {
+                    if !self.active_doc_mut().undo() {
+                        break;
+                    }
+                    changed = true;
+                }
+                if changed {
+                    self.ensure_active_cursor_visible();
+                }
+            }
+            action::later => {
+                let count = self.count.take().unwrap_or(1);
+                let mut changed = false;
+                for _ in 0..count {
+                    if !self.active_doc_mut().redo() {
+                        break;
+                    }
+                    changed = true;
+                }
+                if changed {
+                    self.ensure_active_cursor_visible();
+                }
+            }
             action::switch_case | action::switch_to_lowercase | action::switch_to_uppercase => {
                 self.transform_selection_case(act);
             }
