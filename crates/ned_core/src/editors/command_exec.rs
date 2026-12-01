@@ -350,6 +350,11 @@ pub fn execute_command(ed: &mut editor, cmd_str: &str) {
                         ed.config.editor.cursor_line = val;
                     }
                 }
+                "lsp-enabled" | "lsp_enabled" => {
+                    if let Ok(val) = v.parse::<bool>() {
+                        ed.config.editor.lsp.enabled = val;
+                    }
+                }
                 _ => {}
             }
             ed.status_message = Some(format!("set {k} = {v}"));
@@ -359,6 +364,7 @@ pub fn execute_command(ed: &mut editor, cmd_str: &str) {
                 "scrolloff" => ed.config.editor.scrolloff.to_string(),
                 "tab-width" => ed.config.editor.tab_width.to_string(),
                 "cursor-line" => ed.config.editor.cursor_line.to_string(),
+                "lsp-enabled" | "lsp_enabled" => ed.config.editor.lsp.enabled.to_string(),
                 _ => "unknown option".to_string(),
             };
             ed.status_message = Some(format!("{k} = {val}"));
