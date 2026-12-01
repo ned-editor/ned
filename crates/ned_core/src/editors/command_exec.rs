@@ -353,6 +353,9 @@ pub fn execute_command(ed: &mut editor, cmd_str: &str) {
                 "lsp-enabled" | "lsp_enabled" => {
                     if let Ok(val) = v.parse::<bool>() {
                         ed.config.editor.lsp.enabled = val;
+                        if val {
+                            ed.start_lsp_for_doc(ed.active_doc_id);
+                        }
                     }
                 }
                 _ => {}
