@@ -7,8 +7,8 @@ use ::ned_config::{action, key_event, key_trie_node, mode, ned_config};
 use ned_text::{
     apply_motion, direction, extend_line, move_first_non_whitespace, move_horizontally,
     move_line_end, move_line_start, move_long_word_backward, move_long_word_end,
-    move_long_word_forward, move_vertically, move_word_backward, move_word_end, move_word_forward,
-    movement, range, selection,
+    move_long_word_forward, move_next_paragraph, move_prev_paragraph, move_vertically,
+    move_word_backward, move_word_end, move_word_forward, movement, range, selection,
 };
 
 use crate::documents::{document, document_id};
@@ -522,6 +522,44 @@ impl editor {
             }
             action::join_selections_space => {
                 self.join_selections(false);
+            }
+            action::add_newline_below => {
+                let count = self.count.take().unwrap_or(1);
+                crate::editors::edit_ops::add_newline_below(self, count);
+            }
+            action::add_newline_above => {
+                let count = self.count.take().unwrap_or(1);
+                crate::editors::edit_ops::add_newline_above(self, count);
+            }
+            action::goto_next_paragraph => {
+                let mov = if self.mode == mode::select {
+                    movement::extend
+                } else {
+                    movement::move_
+                };
+                let count = self.count.take().unwrap_or(1);
+                let doc = self.active_doc_mut();
+                let buffer = doc.text();
+                let new_sel = apply_motion(buffer, doc.selection(), |r| {
+                    move_next_paragraph(buffer, r, count, mov)
+                });
+                doc.set_selection(new_sel);
+                self.ensure_active_cursor_visible();
+            }
+            action::goto_prev_paragraph => {
+                let mov = if self.mode == mode::select {
+                    movement::extend
+                } else {
+                    movement::move_
+                };
+                let count = self.count.take().unwrap_or(1);
+                let doc = self.active_doc_mut();
+                let buffer = doc.text();
+                let new_sel = apply_motion(buffer, doc.selection(), |r| {
+                    move_prev_paragraph(buffer, r, count, mov)
+                });
+                doc.set_selection(new_sel);
+                self.ensure_active_cursor_visible();
             }
             action::copy_selection_on_next_line => {
                 let count = self.count.take().unwrap_or(1);

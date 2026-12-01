@@ -161,6 +161,14 @@ pub enum action {
     join_selections,
     /// Join selected lines without space (`A-J`).
     join_selections_space,
+    /// Insert `count` empty lines below each selection's line.
+    add_newline_below,
+    /// Insert `count` empty lines above each selection's line.
+    add_newline_above,
+    /// Move to the next paragraph boundary (`]p`).
+    goto_next_paragraph,
+    /// Move to the previous paragraph boundary (`[p`).
+    goto_prev_paragraph,
     /// Keep selections matching regex (`K`).
     keep_matching_selections,
     /// Remove selections matching regex (`A-K`).

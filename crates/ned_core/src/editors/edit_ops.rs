@@ -2,7 +2,9 @@
 
 use ned_config::action;
 use ned_regex::regex;
-use ned_text::{change_set, get_pair, prev_grapheme_boundary, range, selection};
+use ned_text::{
+    change_set, char_is_line_ending, get_pair, prev_grapheme_boundary, range, selection,
+};
 
 use crate::editors::editor;
 
@@ -862,6 +864,123 @@ pub fn join_selections(ed: &mut editor, with_space: bool) {
     }
 
     let new_sel = cs.map_selection(doc.selection().clone());
+    doc.apply(&cs, Some(new_sel));
+    ed.ensure_active_cursor_visible();
+}
+
+/// Inserts `count` empty lines below the line of each selection without moving the cursor.
+///
+/// # Panics
+///
+/// May panic if text indices are out of bounds for the document buffer.
+pub fn add_newline_below(ed: &mut editor, count: usize) {
+    if count == 0 {
+        return;
+    }
+    let doc = ed.active_doc();
+    let buffer = doc.text();
+    let sel = doc.selection();
+
+    let mut insert_points: Vec<usize> = sel
+        .ranges()
+        .iter()
+        .map(|r| {
+            let pos = r.cursor(buffer);
+            let line_idx = buffer.byte_to_line(buffer.char_to_byte(pos));
+            let next_line_byte = buffer
+                .line_to_byte(line_idx + 1)
+                .unwrap_or_else(|| buffer.byte_len());
+            let mut line_end_char = buffer.byte_to_char(next_line_byte);
+            while line_end_char > 0 {
+                if let Some(ch) = buffer.char_at(line_end_char - 1) {
+                    if char_is_line_ending(ch) {
+                        line_end_char -= 1;
+                        continue;
+                    }
+                }
+                break;
+            }
+            line_end_char
+        })
+        .collect();
+    insert_points.sort_unstable();
+    insert_points.dedup();
+
+    if insert_points.is_empty() {
+        return;
+    }
+
+    let doc_len = buffer.char_len();
+    let newline_str = "\n".repeat(count);
+    let mut cs = change_set::new(doc_len);
+    let mut last_pos = 0;
+
+    for &point in &insert_points {
+        if point > last_pos {
+            cs.retain(point - last_pos);
+        }
+        cs.insert(&newline_str);
+        last_pos = point;
+    }
+    if last_pos < doc_len {
+        cs.retain(doc_len - last_pos);
+    }
+
+    let new_sel = cs.map_selection(sel.clone());
+    let doc = ed.active_doc_mut();
+    doc.apply(&cs, Some(new_sel));
+    ed.ensure_active_cursor_visible();
+}
+
+/// Inserts `count` empty lines above the line of each selection, adjusting
+/// selection offsets by the inserted newlines.
+///
+/// # Panics
+///
+/// May panic if text indices are out of bounds for the document buffer.
+pub fn add_newline_above(ed: &mut editor, count: usize) {
+    if count == 0 {
+        return;
+    }
+    let doc = ed.active_doc();
+    let buffer = doc.text();
+    let sel = doc.selection();
+
+    let mut insert_points: Vec<usize> = sel
+        .ranges()
+        .iter()
+        .map(|r| {
+            let pos = r.cursor(buffer);
+            let line_idx = buffer.byte_to_line(buffer.char_to_byte(pos));
+            let line_start_byte = buffer.line_to_byte(line_idx).unwrap_or(0);
+            buffer.byte_to_char(line_start_byte)
+        })
+        .collect();
+    insert_points.sort_unstable();
+    insert_points.dedup();
+
+    if insert_points.is_empty() {
+        return;
+    }
+
+    let doc_len = buffer.char_len();
+    let newline_str = "\n".repeat(count);
+    let mut cs = change_set::new(doc_len);
+    let mut last_pos = 0;
+
+    for &point in &insert_points {
+        if point > last_pos {
+            cs.retain(point - last_pos);
+        }
+        cs.insert(&newline_str);
+        last_pos = point;
+    }
+    if last_pos < doc_len {
+        cs.retain(doc_len - last_pos);
+    }
+
+    let new_sel = cs.map_selection(sel.clone());
+    let doc = ed.active_doc_mut();
     doc.apply(&cs, Some(new_sel));
     ed.ensure_active_cursor_visible();
 }

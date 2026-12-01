@@ -196,12 +196,16 @@ pub fn default_keymaps() -> HashMap<mode, key_trie_node> {
     left_bracket.insert("d", action::goto_prev_diag);
     left_bracket.insert("g", action::goto_prev_hunk);
     left_bracket.insert("h", action::goto_prev_hunk);
+    left_bracket.insert("space", action::add_newline_above);
+    left_bracket.insert("p", action::goto_prev_paragraph);
     normal.insert_node("[", left_bracket.clone());
 
     let mut right_bracket = key_trie_node::new("Right bracket");
     right_bracket.insert("d", action::goto_next_diag);
     right_bracket.insert("g", action::goto_next_hunk);
     right_bracket.insert("h", action::goto_next_hunk);
+    right_bracket.insert("space", action::add_newline_below);
+    right_bracket.insert("p", action::goto_next_paragraph);
     normal.insert_node("]", right_bracket.clone());
 
     // Space leader keymap

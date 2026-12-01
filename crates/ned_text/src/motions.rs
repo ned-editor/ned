@@ -551,6 +551,105 @@ pub fn move_first_non_whitespace(buffer: &rope, r: range, behavior: movement) ->
     r.put_cursor(buffer, char_idx, behavior == movement::extend)
 }
 
+/// Returns `true` when the line at `line_idx` is empty or whitespace-only.
+#[must_use]
+fn line_is_blank(buffer: &rope, line_idx: usize) -> bool {
+    let start_byte = buffer.line_to_byte(line_idx).unwrap_or(0);
+    let end_byte = buffer
+        .line_to_byte(line_idx + 1)
+        .unwrap_or_else(|| buffer.byte_len());
+    let mut char_idx = buffer.byte_to_char(start_byte);
+    let end_char = buffer.byte_to_char(end_byte);
+    while char_idx < end_char {
+        if let Some(ch) = buffer.char_at(char_idx) {
+            if !char_is_whitespace(ch) && !char_is_line_ending(ch) {
+                return false;
+            }
+        }
+        char_idx = next_grapheme_boundary(buffer, char_idx);
+    }
+    true
+}
+
+/// Moves the cursor to the start of the next paragraph (blank-line-delimited block).
+#[must_use]
+pub fn move_next_paragraph(
+    buffer: &rope,
+    r: range,
+    count: usize,
+    behavior: movement,
+) -> range {
+    let mut pos = r.cursor(buffer);
+    let mut new_r = r;
+
+    for _ in 0..count {
+        let mut line = buffer.byte_to_line(buffer.char_to_byte(pos));
+        let max_line = buffer.line_count().saturating_sub(1);
+
+        // Skip forward while on non-empty lines (rest of current paragraph).
+        while line < max_line && !line_is_blank(buffer, line) {
+            line += 1;
+        }
+        // Skip forward while on blank lines (the paragraph gap).
+        while line < max_line && line_is_blank(buffer, line) {
+            line += 1;
+        }
+
+        let target_byte = buffer.line_to_byte(line).unwrap_or(0);
+        pos = buffer.byte_to_char(target_byte);
+        new_r = new_r.put_cursor(buffer, pos, behavior == movement::extend);
+    }
+
+    new_r
+}
+
+/// Moves the cursor to the start of the previous paragraph (blank-line-delimited block).
+#[must_use]
+pub fn move_prev_paragraph(
+    buffer: &rope,
+    r: range,
+    count: usize,
+    behavior: movement,
+) -> range {
+    let mut pos = r.cursor(buffer);
+    let mut new_r = r;
+
+    for _ in 0..count {
+        let mut line = buffer.byte_to_line(buffer.char_to_byte(pos));
+
+        // Go backward to the start of the current non-empty block.
+        while line > 0 && !line_is_blank(buffer, line - 1) {
+            line -= 1;
+        }
+
+        if line == 0 {
+            new_r = new_r.put_cursor(buffer, 0, behavior == movement::extend);
+            continue;
+        }
+
+        // Skip backward past blank lines to reach the previous paragraph block.
+        while line > 0 && line_is_blank(buffer, line - 1) {
+            line -= 1;
+        }
+
+        if line == 0 {
+            new_r = new_r.put_cursor(buffer, 0, behavior == movement::extend);
+            continue;
+        }
+
+        // Go backward to the start of that paragraph block.
+        while line > 0 && !line_is_blank(buffer, line - 1) {
+            line -= 1;
+        }
+
+        let target_byte = buffer.line_to_byte(line).unwrap_or(0);
+        pos = buffer.byte_to_char(target_byte);
+        new_r = new_r.put_cursor(buffer, pos, behavior == movement::extend);
+    }
+
+    new_r
+}
+
 /// Selects the entire line(s) under the selection range (Helix `x` motion).
 #[must_use]
 pub fn extend_line(buffer: &rope, r: range, count: usize) -> range {
