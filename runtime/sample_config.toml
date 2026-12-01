@@ -1,0 +1,490 @@
+# Ned Editor - Sample Configuration File
+#
+# This file demonstrates every available configuration option with its valid
+# values. Copy it to ~/.ned/config.toml (global) or .ned/config.toml
+# (workspace-local) and adjust as needed.
+#
+# Configuration files are merged in this order (later overrides earlier):
+#   1. ~/.ned/config.toml        (global user config)
+#   2. .ned/config.toml          (workspace-local config)
+#
+# All identifiers use kebab-case in TOML. Actions use snake_case.
+# Cursor shapes and other enums use lowercase strings.
+
+# ============================================================================
+# [editor] — Core editor behavior, appearance, and feature toggles
+# ============================================================================
+
+[editor]
+
+# Active theme name. Must match a theme file in runtime/themes/ or ~/.ned/themes/.
+# Default: "dacctal"
+theme = "dacctal"
+
+# Gutter line number style: "relative", "absolute", or "none".
+# Default: "relative"
+line-number = "relative"
+
+# Highlight the line containing the active cursor.
+# Default: true
+cursor-line = true
+
+# Highlight the column containing the active cursor.
+# Default: false
+cursor-column = false
+
+# Enable 24-bit true color rendering.
+# Default: true
+true-color = true
+
+# Default tab width in spaces (1..=16).
+# Default: 4
+tab-width = 4
+
+# Indentation width in spaces (1..=16).
+# Default: 4
+indent-width = 4
+
+# Insert spaces instead of hard tab characters.
+# Default: true
+insert-spaces = true
+
+# Number of lines of margin preserved above/below cursor when scrolling (0..=100).
+# Default: 5
+scrolloff = 5
+
+# Number of lines to scroll per scrollwheel tick (1..=100).
+# Default: 3
+scroll-lines = 3
+
+# Enable mouse click and scroll navigation.
+# Default: true
+mouse = true
+
+# Top bufferline display policy: "never", "always", or "multiple".
+# Default: "never"
+bufferline = "never"
+
+# Visual ruler column indicators (array of positive integers).
+# Default: []
+rulers = [80, 120]
+
+# Automatically close pairs (quotes, brackets, parens) when typing.
+# Can be a bare boolean or a table (table form is reserved for future options).
+# Default: true
+auto-pairs = true
+
+# Automatically save buffers without prompting.
+# Can be a bare boolean or a table (table form is reserved for future options).
+# Default: false
+auto-save = false
+
+# --- editor.soft-wrap --------------------------------------------------------
+# Soft-wrapping of long lines at the viewport edge.
+
+[editor.soft-wrap]
+
+# Whether soft-wrapping is enabled.
+# Default: false
+enable = false
+
+# --- editor.whitespace -------------------------------------------------------
+# Rendering of whitespace characters.
+
+[editor.whitespace]
+
+# Whitespace render policy: "none", "all", "trailing", etc.
+# Default: "none"
+render = "none"
+
+# --- editor.indent-guides ----------------------------------------------------
+# Rendering of vertical indent guide lines.
+
+[editor.indent-guides]
+
+# Whether indent guides are displayed.
+# Default: false
+render = false
+
+# --- editor.cursor-shape -----------------------------------------------------
+# Visual terminal cursor shape per editor mode.
+
+[editor.cursor-shape]
+
+# Cursor shape in normal mode: "block", "bar", or "underline".
+# Default: "block"
+normal = "block"
+
+# Cursor shape in insert mode: "block", "bar", or "underline".
+# Default: "bar"
+insert = "bar"
+
+# Cursor shape in select mode: "block", "bar", or "underline".
+# Default: "block"
+select = "block"
+
+# --- editor.statusline -------------------------------------------------------
+# Components rendered in the bottom statusline.
+
+[editor.statusline]
+
+# Elements aligned to the left.
+# Valid: mode, file-name, file-modification-indicator, diagnostics, position,
+#   file-encoding, file-line-ending, selection-count, git-branch, spacer, separator
+# Default: [mode, file-name, file-modification-indicator]
+left = ["mode", "file-name", "file-modification-indicator"]
+
+# Elements centered in the statusline.
+# Default: []
+center = []
+
+# Elements aligned to the right.
+# Default: [diagnostics, selection-count, position, file-encoding, file-line-ending]
+right = ["diagnostics", "selection-count", "position", "file-encoding", "file-line-ending"]
+
+# Separator string placed between elements.
+# Default: "│"
+separator = "│"
+
+# --- editor.gutters ----------------------------------------------------------
+# Columns rendered in the editor gutter.
+
+[editor.gutters]
+
+# Ordered list of gutter elements from left to right.
+# Valid: diff, line-numbers, diagnostics, spacer
+# Default: [diff, diagnostics, line-numbers, spacer]
+layout = ["diff", "diagnostics", "line-numbers", "spacer"]
+
+# --- editor.search -----------------------------------------------------------
+# Search behavior options.
+
+[editor.search]
+
+# Case-insensitive unless the pattern contains uppercase characters.
+# Default: true
+smart-case = true
+
+# Wrap around document boundary when searching.
+# Default: true
+wrap-around = true
+
+# --- editor.picker -----------------------------------------------------------
+# Bounds for the file/buffer/diagnostics pickers.
+
+[editor.picker]
+
+# Maximum candidate items to collect.
+# Default: 50000
+max-items = 50000
+
+# Maximum bytes to preview for a file.
+# Default: 1048576 (1 MiB)
+preview-max-bytes = 1048576
+
+# --- editor.lsp --------------------------------------------------------------
+# Language Server Protocol integration options.
+
+[editor.lsp]
+
+# Whether LSP client integration is enabled.
+# Default: true
+enabled = true
+
+# Display diagnostics published by the server.
+# Default: true
+show-diagnostics = true
+
+# Show automatic code completion.
+# Default: true
+show-completion = true
+
+# Show signature help during parameter typing.
+# Default: true
+show-signature-help = true
+
+# Display inline parameter and type hints.
+# Default: true
+display-inlay-hints = true
+
+# Request and render semantic tokens.
+# Default: true
+semantic-tokens = true
+
+# --- editor.git --------------------------------------------------------------
+# Git version control integration options.
+
+[editor.git]
+
+# Whether Git diff tracking and gutter marks are enabled.
+# Default: true
+enabled = true
+
+
+# ============================================================================
+# [keys] — Modal keymap overrides and additions
+# ============================================================================
+#
+# Keymaps are organized by mode: normal, insert, select.
+# Each entry maps a key string (e.g. "h", "C-s", "A-;", "space") to an action
+# name in snake_case (e.g. "move_char_left", "save_selection").
+#
+# Nested tables create prefix sub-tries (e.g. [keys.normal.g] creates the "g"
+# prefix layer with "gg", "gd", etc.).
+#
+# Action names (snake_case): see crates/ned_config/src/keys/actions.rs for the
+# complete list. A few examples below.
+
+[keys.normal]
+
+# --- History / undo navigation ---
+"a-u" = "earlier"
+"A-U" = "later"
+
+# --- Number increment / decrement ---
+"c-a" = "increment"
+"c-x" = "decrement"
+
+# --- Search selection ---
+"\"" = "search_selection_detect_word_boundaries"
+"a-*" = "search_selection"
+
+# --- Find / till character motions ---
+"f" = "find_next_char"
+"F" = "find_prev_char"
+"t" = "find_till_char"
+"T" = "till_prev_char"
+"a-." = "repeat_last_motion"
+
+# --- Jumplist ---
+"c-o" = "jump_backward"
+"c-i" = "jump_forward"
+"c-s" = "save_selection"
+
+# --- Repeat last insert ---
+"." = "repeat_last_insert"
+
+# --- Blank lines & paragraph navigation ---
+"]p" = "goto_next_paragraph"
+"[p" = "goto_prev_paragraph"
+
+# --- 'g' goto prefix sub-layer ---
+[keys.normal.g]
+"g" = "goto_file_start"
+"e" = "goto_file_end"
+"d" = "goto_definition"
+"r" = "goto_reference"
+
+# --- 'z' view prefix sub-layer ---
+[keys.normal.z]
+"z" = "align_view_center"
+"t" = "align_view_top"
+"b" = "align_view_bottom"
+
+# --- 'm' match/surround prefix sub-layer ---
+[keys.normal.m]
+"m" = "match_brackets"
+"s" = "surround_add"
+"r" = "surround_replace"
+"d" = "surround_delete"
+
+# --- '[' bracket navigation prefix sub-layer ---
+[keys.normal."["]
+"d" = "goto_prev_diag"
+"g" = "goto_prev_hunk"
+"p" = "goto_prev_paragraph"
+
+# --- ']' bracket navigation prefix sub-layer ---
+[keys.normal."]"]
+"d" = "goto_next_diag"
+"g" = "goto_next_hunk"
+"p" = "goto_next_paragraph"
+
+# --- 'space' leader prefix sub-layer ---
+[keys.normal.space]
+"f" = "file_picker"
+"b" = "buffer_picker"
+"/" = "global_search"
+
+# --- 'c-w' window prefix sub-layer ---
+[keys.normal."c-w"]
+"v" = "vsplit"
+"s" = "hsplit"
+"q" = "wclose"
+"o" = "wonly"
+"h" = "jump_view_left"
+"j" = "jump_view_down"
+"k" = "jump_view_up"
+"l" = "jump_view_right"
+
+[keys.insert]
+
+# Return to normal mode.
+"esc" = "normal_mode"
+
+# Insert a newline.
+"ret" = "insert_newline"
+
+# Insert a tab / indentation.
+"tab" = "insert_tab"
+
+# Delete one character backward.
+"backspace" = "delete_char_backward"
+
+# Delete word backward.
+"c-w" = "delete_word_backward"
+
+# Delete from cursor to start of line.
+"c-u" = "kill_to_line_start"
+
+# Delete from cursor to end of line.
+"c-k" = "kill_to_line_end"
+
+# Delete one character forward.
+"c-d" = "delete_char_forward"
+"del" = "delete_char_forward"
+
+# Go to line start / end.
+"home" = "goto_line_start"
+"end" = "goto_line_end"
+
+# Insert contents of a register at cursor.
+"c-r" = "insert_register"
+
+# Arrow key navigation in insert mode.
+"left" = "move_char_left"
+"right" = "move_char_right"
+"up" = "move_line_up"
+"down" = "move_line_down"
+
+[keys.select]
+
+# Return to normal mode.
+"esc" = "normal_mode"
+"v" = "normal_mode"
+
+# Enter insert mode at selection.
+"i" = "insert_mode"
+"a" = "append_mode"
+
+# Undo / redo / history.
+"u" = "undo"
+"U" = "redo"
+"a-u" = "earlier"
+"A-U" = "later"
+
+# Increment / decrement.
+"c-a" = "increment"
+"c-x" = "decrement"
+
+# Search selection.
+"\"" = "search_selection_detect_word_boundaries"
+"a-*" = "search_selection"
+
+# Find / till character motions.
+"f" = "find_next_char"
+"F" = "find_prev_char"
+"t" = "find_till_char"
+"T" = "till_prev_char"
+"a-." = "repeat_last_motion"
+
+# Jumplist.
+"c-o" = "jump_backward"
+"c-i" = "jump_forward"
+"c-s" = "save_selection"
+
+# Repeat last insert.
+"." = "repeat_last_insert"
+
+# Reuse all normal-mode prefix layers in select mode.
+[keys.select.g]
+"g" = "goto_file_start"
+
+[keys.select.z]
+"z" = "align_view_center"
+
+[keys.select.m]
+"s" = "surround_add"
+
+[keys.select."["]
+"p" = "goto_prev_paragraph"
+
+[keys.select."]"]
+"p" = "goto_next_paragraph"
+
+[keys.select.space]
+"f" = "file_picker"
+
+
+# ============================================================================
+# [[language]] — Language definitions (array of tables)
+# ============================================================================
+#
+# Each [[language]] block defines syntax highlighting, comment tokens,
+# indentation rules, and workspace root markers for one language.
+#
+# These are merged with runtime/languages.toml and ~/.ned/languages.toml.
+
+[[language]]
+name = "rust"
+scope = "source.rust"
+file-types = ["rs"]
+grammar = "rust"
+comment-token = "//"
+block-comment-tokens = ["/*", "*/"]
+indent = { tab-width = 4, unit = "    ", increase = ["{"], decrease = ["}"] }
+roots = ["Cargo.toml", "rust-project.json", ".git"]
+tab-width = 4
+
+[[language]]
+name = "python"
+scope = "source.python"
+file-types = ["py"]
+grammar = "python"
+comment-token = "#"
+indent = { tab-width = 4, unit = "    ", increase = [":"], decrease = [] }
+roots = [".git"]
+tab-width = 4
+
+[[language]]
+name = "toml"
+scope = "source.toml"
+file-types = ["toml"]
+grammar = "toml"
+comment-token = "#"
+indent = { tab-width = 4, unit = "    ", increase = ["["], decrease = ["]"] }
+roots = [".git"]
+tab-width = 4
+
+
+# ============================================================================
+# Theme palette and scope overrides (inline theme customization)
+# ============================================================================
+#
+# Note: theme files live in runtime/themes/ or ~/.ned/themes/ and are selected
+# via editor.theme above. This section is shown for reference on the theme TOML
+# format used by those files — it is NOT read from config.toml.
+#
+# Example theme file (e.g. ~/.ned/themes/my-theme.toml):
+#
+#   [palette]
+#   accent = "#ff5f5f"
+#   surface = "#1e1e2e"
+#
+#   inherits = "dacctal"
+#
+#   [ui.background]
+#   bg = "surface"
+#
+#   [ui.text]
+#   fg = "#cdd6f4"
+#   modifiers = ["bold"]
+#
+#   [ui.cursor.insert]
+#   fg = "#1e1e2e"
+#   bg = "#a6e3a1"
+#   modifiers = ["bold"]
+#
+#   [comment]
+#   fg = "#6c7086"
+#   modifiers = ["italic"]
