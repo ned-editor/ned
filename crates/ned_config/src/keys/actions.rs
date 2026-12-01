@@ -191,6 +191,12 @@ pub enum action {
     search_selection_detect_word_boundaries,
     /// Search current selection without word boundaries (`Alt-*`).
     search_selection,
+    /// Jump backward in the jumplist (`C-o`).
+    jump_backward,
+    /// Jump forward in the jumplist (`C-i`).
+    jump_forward,
+    /// Save current position to the jumplist (`C-s`).
+    save_selection,
 
     // --- LSP integration ---
     /// Jump to definition of symbol under cursor (`gd`).

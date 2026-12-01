@@ -22,6 +22,30 @@ pub mod indent_comment;
 pub mod mode_dispatch;
 pub mod view_ops;
 
+/// Maximum number of jumplist entries retained.
+const MAX_JUMPLIST: usize = 256;
+
+/// A history of cursor positions for backward/forward navigation (`C-o`/`C-i`).
+#[derive(Debug, Clone)]
+pub struct jumplist {
+    /// Recorded (`document_id`, `selection`) positions.
+    entries: Vec<(document_id, selection)>,
+    /// Index of the current position within `entries`.
+    cursor: usize,
+}
+
+#[allow(clippy::new_without_default)]
+impl jumplist {
+    /// Creates an empty jumplist.
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            entries: Vec::new(),
+            cursor: 0,
+        }
+    }
+}
+
 /// Kind of the last motion, used for repeating with `Alt-.`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum last_motion_kind {
@@ -72,6 +96,8 @@ pub struct editor {
     pub last_motion: Option<last_motion_kind>,
     /// Awaiting a register name after `C-r` in Insert mode.
     pub pending_insert_register: bool,
+    /// Jumplist for backward/forward navigation (`C-o`/`C-i`/`C-s`).
+    pub jumplist: jumplist,
     /// History of selections before syntax expansions for shrink navigation (`Alt-i`).
     pub syntax_history: Vec<(usize, ned_text::selection)>,
     /// Pending key prefix tree for multi-keystroke combinations (e.g. `g`, `]`, `[`).
@@ -129,6 +155,7 @@ impl editor {
             pending_find_char: None,
             last_motion: None,
             pending_insert_register: false,
+            jumplist: jumplist::new(),
             syntax_history: Vec::new(),
             key_prefix: None,
             status_message,
@@ -649,10 +676,22 @@ impl editor {
                     self.apply_find_char(ch, dir, inclusive, count);
                 }
             }
+            action::jump_backward => {
+                self.jump_backward();
+            }
+            action::jump_forward => {
+                self.jump_forward();
+            }
+            action::save_selection => {
+                self.save_jump();
+                self.status_message = Some("jump saved".to_string());
+            }
             action::search_next => {
+                self.save_jump();
                 self.jump_search(true);
             }
             action::search_prev => {
+                self.save_jump();
                 self.jump_search(false);
             }
 
@@ -881,6 +920,14 @@ impl editor {
         };
 
         let count = self.count.take().unwrap_or(1);
+
+        // Save jump position before big jumps.
+        match act {
+            action::goto_file_start | action::goto_file_end | action::goto_line => {
+                self.save_jump();
+            }
+            _ => {}
+        }
 
         let doc = self.active_doc_mut();
         let buffer = doc.text();
@@ -1170,6 +1217,67 @@ impl editor {
         doc.set_selection(new_sel);
         self.ensure_active_cursor_visible();
         self.last_motion = Some(last_motion_kind::find_char { ch, dir, inclusive });
+    }
+
+    /// Records the current cursor position on the jumplist, truncating any
+    /// forward history. Avoids duplicate consecutive entries.
+    pub fn save_jump(&mut self) {
+        let current = (self.active_doc_id, self.active_doc().selection().clone());
+
+        // Truncate forward history after the current cursor position.
+        self.jumplist.entries.truncate(self.jumplist.cursor + 1);
+
+        // Avoid duplicate consecutive entries.
+        if self.jumplist.entries.last() == Some(&current) {
+            return;
+        }
+
+        // Cap at MAX_JUMPLIST by dropping the oldest entry.
+        while self.jumplist.entries.len() >= MAX_JUMPLIST {
+            self.jumplist.entries.remove(0);
+            self.jumplist.cursor = self.jumplist.cursor.saturating_sub(1);
+        }
+
+        self.jumplist.entries.push(current);
+        self.jumplist.cursor += 1;
+    }
+
+    /// Jumps backward in the jumplist to the previous recorded position.
+    pub fn jump_backward(&mut self) {
+        if self.jumplist.cursor == 0 || self.jumplist.entries.is_empty() {
+            return;
+        }
+        self.jumplist.cursor -= 1;
+        let idx = self.jumplist.cursor;
+        let (doc_id, sel) = self.jumplist.entries[idx].clone();
+        if doc_id != self.active_doc_id {
+            self.active_doc_id = doc_id;
+            if let Some(v) = self.views.get_mut(&self.active_view_id) {
+                v.doc_id = doc_id;
+            }
+        }
+        let doc = self.active_doc_mut();
+        doc.set_selection(sel);
+        self.ensure_active_cursor_visible();
+    }
+
+    /// Jumps forward in the jumplist to the next recorded position.
+    pub fn jump_forward(&mut self) {
+        if self.jumplist.cursor >= self.jumplist.entries.len().saturating_sub(1) {
+            return;
+        }
+        self.jumplist.cursor += 1;
+        let idx = self.jumplist.cursor;
+        let (doc_id, sel) = self.jumplist.entries[idx].clone();
+        if doc_id != self.active_doc_id {
+            self.active_doc_id = doc_id;
+            if let Some(v) = self.views.get_mut(&self.active_view_id) {
+                v.doc_id = doc_id;
+            }
+        }
+        let doc = self.active_doc_mut();
+        doc.set_selection(sel);
+        self.ensure_active_cursor_visible();
     }
 
     /// Document change notification (no-op retained for pure editor compatibility).

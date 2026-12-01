@@ -125,6 +125,9 @@ pub fn default_keymaps() -> HashMap<mode, key_trie_node> {
     normal.insert("t", action::find_till_char);
     normal.insert("T", action::till_prev_char);
     normal.insert("A-.", action::repeat_last_motion);
+    normal.insert("C-o", action::jump_backward);
+    normal.insert("C-i", action::jump_forward);
+    normal.insert("C-s", action::save_selection);
 
     // 'g' goto sub-layer
     let mut goto = key_trie_node::new("Goto");
@@ -362,6 +365,9 @@ pub fn default_keymaps() -> HashMap<mode, key_trie_node> {
     select.insert("t", action::find_till_char);
     select.insert("T", action::till_prev_char);
     select.insert("A-.", action::repeat_last_motion);
+    select.insert("C-o", action::jump_backward);
+    select.insert("C-i", action::jump_forward);
+    select.insert("C-s", action::save_selection);
     select.insert_node("g", goto);
     select.insert_node("z", view.clone());
     select.insert_node("Z", view);
