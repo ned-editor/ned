@@ -180,6 +180,10 @@ impl theme {
         t.insert("ui.text.inactive", style::new().fg(ash));
         t.insert("ui.highlight", style::new().bg(flint));
         t.insert(
+            "ui.cursorline.primary",
+            style::new().bg(slate),
+        );
+        t.insert(
             "special",
             style::new().fg(amber).modifier(modifier {
                 bold: true,
