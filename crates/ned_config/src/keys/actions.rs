@@ -187,6 +187,10 @@ pub enum action {
     search_next,
     /// Jump to previous search match (`N`).
     search_prev,
+    /// Search current selection with word boundary detection (`*`).
+    search_selection_detect_word_boundaries,
+    /// Search current selection without word boundaries (`Alt-*`).
+    search_selection,
 
     // --- LSP integration ---
     /// Jump to definition of symbol under cursor (`gd`).

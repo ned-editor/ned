@@ -3,8 +3,8 @@
 use ned_config::action;
 use ned_regex::regex;
 use ned_text::{
-    change_set, char_is_line_ending, get_pair, next_grapheme_boundary, prev_grapheme_boundary,
-    range, selection,
+    change_set, char_is_line_ending, char_is_word, get_pair, next_grapheme_boundary,
+    prev_grapheme_boundary, range, selection,
 };
 
 use crate::editors::editor;
@@ -1084,6 +1084,65 @@ pub fn increment_number(ed: &mut editor, delta: isize) {
     let new_sel = cs.map_selection(sel.clone());
     doc.apply(&cs, Some(new_sel));
     ed.ensure_active_cursor_visible();
+}
+
+/// Sets the search query from the primary selection text, optionally wrapping
+/// with word boundaries (`*` / `Alt-*`).
+///
+/// # Panics
+///
+/// May panic if text indices are out of bounds for the document buffer.
+pub fn search_selection(ed: &mut editor, detect_word_boundaries: bool) {
+    let doc = ed.active_doc();
+    let buffer = doc.text();
+    let sel = doc.selection();
+    let primary = sel.primary();
+
+    if primary.from() >= primary.to() {
+        return;
+    }
+
+    let slice: String = buffer.slice_chars(primary.from()..primary.to()).chars().collect();
+
+    // Escape regex metacharacters.
+    let escaped: String = slice
+        .chars()
+        .map(|ch| {
+            let is_meta = matches!(
+                ch,
+                '\\' | '.' | '+' | '*' | '?' | '(' | ')' | '|' | '[' | ']' | '{' | '}' | '^' | '$'
+            );
+            if is_meta {
+                format!("\\{ch}")
+            } else {
+                ch.to_string()
+            }
+        })
+        .collect();
+
+    let mut pattern = escaped;
+
+    if detect_word_boundaries {
+        let starts_with_word = match slice.chars().next() {
+            Some(c) => char_is_word(c),
+            None => false,
+        };
+        let ends_with_word = match slice.chars().last() {
+            Some(c) => char_is_word(c),
+            None => false,
+        };
+        if starts_with_word {
+            pattern = format!("\\b{pattern}");
+        }
+        if ends_with_word {
+            pattern = format!("{pattern}\\b");
+        }
+    }
+
+    ed.search_query = Some(pattern.clone());
+    let _ = ed.registers.write('/', vec![pattern]);
+    let query = ed.search_query.as_deref().unwrap_or("");
+    ed.status_message = Some(format!("search: {query}"));
 }
 
 /// Copies current selection ranges to adjacent line above or below.

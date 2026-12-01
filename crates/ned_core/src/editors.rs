@@ -594,6 +594,12 @@ impl editor {
             action::search | action::rsearch => {
                 self.status_message = Some("/".to_string());
             }
+            action::search_selection_detect_word_boundaries => {
+                crate::editors::edit_ops::search_selection(self, true);
+            }
+            action::search_selection => {
+                crate::editors::edit_ops::search_selection(self, false);
+            }
             action::search_next => {
                 self.jump_search(true);
             }
