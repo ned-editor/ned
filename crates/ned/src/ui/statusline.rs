@@ -97,6 +97,33 @@ pub fn render_statusline(screen: &mut Screen, ed: &editor, width: u16, statuslin
         );
     }
 
+    // LSP indicator: "LSP" when enabled with connected clients, "LSP-DIS" when disabled
+    let lsp_enabled = ed.config.editor.lsp.enabled;
+    let lsp_clients = ed.lsp_clients.len();
+    let lsp_text = if lsp_enabled && lsp_clients > 0 {
+        " LSP ".to_string()
+    } else if lsp_enabled {
+        " LSP-? ".to_string()
+    } else {
+        " LSP-DIS ".to_string()
+    };
+    let lsp_scope = if lsp_enabled && lsp_clients > 0 {
+        "ui.statusline.lsp"
+    } else if lsp_enabled {
+        "ui.statusline.lsp.warn"
+    } else {
+        "ui.statusline.lsp.disabled"
+    };
+    let lsp_style = merge_style(statusline_style, style_for_scope(theme, lsp_scope));
+    let _ = draw_str(
+        screen,
+        left_col,
+        statusline_row,
+        &lsp_text,
+        &lsp_style,
+        width,
+    );
+
     // Right elements matching Helix layout: [Diagnostics] [Selections] [Position]
     let mut right_col = width;
 

@@ -1415,6 +1415,7 @@ impl editor {
                 Ok(c) => {
                     let _ = c.initialize(std::time::Duration::from_millis(2000));
                     self.lsp_clients.insert(lang_name.clone(), c);
+                    self.status_message = Some(format!("LSP started for '{lang_name}'"));
                 }
                 Err(e) => {
                     self.status_message = Some(format!("failed to start LSP for '{lang_name}': {e}"));
