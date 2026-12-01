@@ -6,7 +6,7 @@ use std::path::Path;
 use ::ned_config::{action, key_event, key_trie_node, mode, ned_config};
 use ned_text::{
     apply_motion, direction, extend_line, move_first_non_whitespace, move_horizontally,
-    move_line_end, move_line_start, move_long_word_backward, move_long_word_end,
+    move_find_char, move_line_end, move_line_start, move_long_word_backward, move_long_word_end,
     move_long_word_forward, move_next_paragraph, move_prev_paragraph, move_vertically,
     move_word_backward, move_word_end, move_word_forward, movement, range, selection,
 };
@@ -21,6 +21,24 @@ pub mod git_ops;
 pub mod indent_comment;
 pub mod mode_dispatch;
 pub mod view_ops;
+
+/// Kind of the last motion, used for repeating with `Alt-.`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum last_motion_kind {
+    /// A find/till character motion.
+    ///
+    /// `ch` is the searched character, `dir` the search direction, and
+    /// `inclusive` whether the match position is included (`f`/`F`) or
+    /// excluded (`t`/`T`).
+    find_char {
+        /// The character being searched for.
+        ch: char,
+        /// Search direction: forward (`f`/`t`) or backward (`F`/`T`).
+        dir: direction,
+        /// Whether the matched position is inclusive (`true`) or excluded (`false`).
+        inclusive: bool,
+    },
+}
 
 /// Central editor runtime coordinating documents, views, registers, and modal input.
 pub struct editor {
@@ -48,6 +66,10 @@ pub struct editor {
     pub pending_textobject: Option<ned_text::textobject_mode>,
     /// Pending surround operation (`ms`, `md`, `mr`).
     pub pending_surround: Option<crate::surround::surround_op>,
+    /// Pending find/till character operation awaiting the trigger character.
+    pub pending_find_char: Option<(direction, bool)>,
+    /// Last motion performed, for `Alt-.` repeat.
+    pub last_motion: Option<last_motion_kind>,
     /// History of selections before syntax expansions for shrink navigation (`Alt-i`).
     pub syntax_history: Vec<(usize, ned_text::selection)>,
     /// Pending key prefix tree for multi-keystroke combinations (e.g. `g`, `]`, `[`).
@@ -102,6 +124,8 @@ impl editor {
             pending_replace: false,
             pending_textobject: None,
             pending_surround: None,
+            pending_find_char: None,
+            last_motion: None,
             syntax_history: Vec::new(),
             key_prefix: None,
             status_message,
@@ -600,6 +624,28 @@ impl editor {
             action::search_selection => {
                 crate::editors::edit_ops::search_selection(self, false);
             }
+            action::find_next_char => {
+                self.pending_find_char = Some((direction::forward, true));
+                self.status_message = Some("find: ".to_string());
+            }
+            action::find_prev_char => {
+                self.pending_find_char = Some((direction::backward, true));
+                self.status_message = Some("find: ".to_string());
+            }
+            action::find_till_char => {
+                self.pending_find_char = Some((direction::forward, false));
+                self.status_message = Some("till: ".to_string());
+            }
+            action::till_prev_char => {
+                self.pending_find_char = Some((direction::backward, false));
+                self.status_message = Some("till: ".to_string());
+            }
+            action::repeat_last_motion => {
+                if let Some(last_motion_kind::find_char { ch, dir, inclusive }) = self.last_motion {
+                    let count = self.count.take().unwrap_or(1);
+                    self.apply_find_char(ch, dir, inclusive, count);
+                }
+            }
             action::search_next => {
                 self.jump_search(true);
             }
@@ -1091,6 +1137,23 @@ impl editor {
     /// Refreshes the diff hunks for the specified document and updates editor status if capped.
     pub fn refresh_diff(&mut self, doc_id: document_id) {
         git_ops::refresh_diff(self, doc_id);
+    }
+
+    /// Applies a find/till character motion to all selections.
+    pub fn apply_find_char(&mut self, ch: char, dir: direction, inclusive: bool, count: usize) {
+        let mov = if self.mode == mode::select {
+            movement::extend
+        } else {
+            movement::move_
+        };
+        let doc = self.active_doc_mut();
+        let buffer = doc.text();
+        let new_sel = apply_motion(buffer, doc.selection(), |r| {
+            move_find_char(buffer, r, ch, dir, inclusive, count, mov)
+        });
+        doc.set_selection(new_sel);
+        self.ensure_active_cursor_visible();
+        self.last_motion = Some(last_motion_kind::find_char { ch, dir, inclusive });
     }
 
     /// Document change notification (no-op retained for pure editor compatibility).

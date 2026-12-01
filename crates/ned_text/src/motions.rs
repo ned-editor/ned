@@ -673,6 +673,66 @@ pub fn extend_line(buffer: &rope, r: range, count: usize) -> range {
     range::new(start_char, end_char)
 }
 
+/// Finds the `count`-th occurrence of `ch` in `dir` from `r.cursor(buffer)`.
+///
+/// When `inclusive` is false (`t`/`T` motions), stops one grapheme before
+/// (forward) or after (backward) the match. Returns `r` unchanged if not found.
+#[must_use]
+pub fn move_find_char(
+    buffer: &rope,
+    r: range,
+    ch: char,
+    dir: direction,
+    inclusive: bool,
+    count: usize,
+    behavior: movement,
+) -> range {
+    let start = r.cursor(buffer);
+    let len = buffer.char_len();
+
+    match dir {
+        direction::forward => {
+            let mut pos = start;
+            let mut found = 0;
+            while pos < len {
+                if buffer.char_at(pos) == Some(ch) {
+                    found += 1;
+                    if found == count {
+                        let target = if inclusive {
+                            pos
+                        } else {
+                            prev_grapheme_boundary(buffer, pos)
+                        };
+                        return r.put_cursor(buffer, target, behavior == movement::extend);
+                    }
+                }
+                pos = next_grapheme_boundary(buffer, pos);
+            }
+        }
+        direction::backward => {
+            let mut pos = start;
+            let mut found = 0;
+            while pos > 0 {
+                let prev = prev_grapheme_boundary(buffer, pos);
+                if buffer.char_at(prev) == Some(ch) {
+                    found += 1;
+                    if found == count {
+                        let target = if inclusive {
+                            prev
+                        } else {
+                            next_grapheme_boundary(buffer, prev)
+                        };
+                        return r.put_cursor(buffer, target, behavior == movement::extend);
+                    }
+                }
+                pos = prev;
+            }
+        }
+    }
+
+    r
+}
+
 /// Applies a pure motion transformation to each range in a multi-selection.
 #[must_use]
 pub fn apply_motion(_buffer: &rope, sel: &selection, f: impl Fn(range) -> range) -> selection {

@@ -64,13 +64,15 @@ fn handle_modal_key(ed: &mut editor, ev: key_event) -> bool {
             || ed.selected_register.is_some()
             || ed.pending_replace
             || ed.pending_textobject.is_some()
-            || ed.pending_surround.is_some();
+            || ed.pending_surround.is_some()
+            || ed.pending_find_char.is_some();
         ed.key_prefix = None;
         ed.count = None;
         ed.selected_register = None;
         ed.pending_replace = false;
         ed.pending_textobject = None;
         ed.pending_surround = None;
+        ed.pending_find_char = None;
         if had_prefix {
             ed.status_message = None;
             return true;
@@ -164,6 +166,19 @@ fn handle_modal_key(ed: &mut editor, ev: key_event) -> bool {
                 return true;
             }
         }
+    }
+
+    // Pending find/till character capture (`f`, `F`, `t`, `T`)
+    if let Some((dir, inclusive)) = ed.pending_find_char.take() {
+        ed.status_message = None;
+        let count = ed.count.take().unwrap_or(1);
+        if let key_code::char(ch) = ev.code {
+            if !ev.modifiers.ctrl && !ev.modifiers.alt {
+                ed.apply_find_char(ch, dir, inclusive, count);
+                return true;
+            }
+        }
+        return true;
     }
 
     // 4. Pending replace character capture (`r`)

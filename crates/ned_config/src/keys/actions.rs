@@ -247,6 +247,16 @@ pub enum action {
     scroll_up,
 
     // --- Match & Surround ---
+    /// Find next occurrence of character (`f`).
+    find_next_char,
+    /// Find previous occurrence of character (`F`).
+    find_prev_char,
+    /// Find till next occurrence of character (`t`).
+    find_till_char,
+    /// Find till previous occurrence of character (`T`).
+    till_prev_char,
+    /// Repeat last find/till motion (`Alt-.`).
+    repeat_last_motion,
     /// Jump between matching brackets (`mm`).
     match_brackets,
     /// Select around textobject (`ma`).
