@@ -16,11 +16,8 @@ pub fn handle_key(ed: &mut editor, ev: key_event) -> bool {
     } else {
         handle_modal_key(ed, ev)
     };
-    // Notify the LSP server whenever the document text actually changed.
-    // This covers insertions, deletions, undo/redo, formatting, comments, etc.
-    // Cursor motions alone do not change the version, so they correctly produce
-    // no didChange notification here.
-    if handled && ed.active_doc().version() != before_version {
+    let after_version = ed.active_doc().version();
+    if handled && after_version != before_version {
         ed.notify_lsp_did_change(ed.active_doc_id);
     }
     handled

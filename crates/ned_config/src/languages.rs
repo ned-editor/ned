@@ -64,6 +64,7 @@ pub struct lsp_server_config {
 
 /// Configuration options and tool associations for a single programming language.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub struct language_config {
     /// Language name (e.g. "rust", "python", "go").
     pub name: String,

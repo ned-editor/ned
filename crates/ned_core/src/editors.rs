@@ -1390,7 +1390,9 @@ impl editor {
             };
             let path = match doc.path() {
                 Some(p) => p.to_path_buf(),
-                None => return,
+                None => {
+                    return;
+                }
             };
             (
                 lang.name.clone(),
@@ -1411,9 +1413,7 @@ impl editor {
             let srv_cfg = ned_lsp::server_config::new(&lang_name, &srv_cmd, srv_args, root_path);
             match lsp_client::start(srv_cfg) {
                 Ok(c) => {
-                    if c.initialize(std::time::Duration::from_millis(2000)).is_ok() {
-                        let _ = c.initialized();
-                    }
+                    let _ = c.initialize(std::time::Duration::from_millis(2000));
                     self.lsp_clients.insert(lang_name.clone(), c);
                 }
                 Err(e) => {
