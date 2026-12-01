@@ -1,0 +1,16 @@
+[package]
+name = "ned_lsp"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+description = "Production-grade Language Server Protocol client engine for ned"
+
+[dependencies]
+yokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true
