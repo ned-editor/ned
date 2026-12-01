@@ -424,6 +424,14 @@ impl editor {
                     self.ensure_active_cursor_visible();
                 }
             }
+            action::increment => {
+                let count = isize::try_from(self.count.take().unwrap_or(1)).unwrap_or(1);
+                crate::editors::edit_ops::increment_number(self, count);
+            }
+            action::decrement => {
+                let count = isize::try_from(self.count.take().unwrap_or(1)).unwrap_or(1);
+                crate::editors::edit_ops::increment_number(self, -count);
+            }
             action::switch_case | action::switch_to_lowercase | action::switch_to_uppercase => {
                 self.transform_selection_case(act);
             }

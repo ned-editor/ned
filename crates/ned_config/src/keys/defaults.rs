@@ -70,6 +70,8 @@ pub fn default_keymaps() -> HashMap<mode, key_trie_node> {
     normal.insert("U", action::redo);
     normal.insert("A-u", action::earlier);
     normal.insert("A-U", action::later);
+    normal.insert("C-a", action::increment);
+    normal.insert("C-x", action::decrement);
     normal.insert("~", action::switch_case);
     normal.insert("`", action::switch_to_lowercase);
     normal.insert("A-`", action::switch_to_uppercase);
@@ -293,6 +295,8 @@ pub fn default_keymaps() -> HashMap<mode, key_trie_node> {
     select.insert("U", action::redo);
     select.insert("A-u", action::earlier);
     select.insert("A-U", action::later);
+    select.insert("C-a", action::increment);
+    select.insert("C-x", action::decrement);
     select.insert("~", action::switch_case);
     select.insert("`", action::switch_to_lowercase);
     select.insert("A-`", action::switch_to_uppercase);

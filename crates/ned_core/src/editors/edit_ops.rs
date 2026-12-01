@@ -3,7 +3,8 @@
 use ned_config::action;
 use ned_regex::regex;
 use ned_text::{
-    change_set, char_is_line_ending, get_pair, prev_grapheme_boundary, range, selection,
+    change_set, char_is_line_ending, get_pair, next_grapheme_boundary, prev_grapheme_boundary,
+    range, selection,
 };
 
 use crate::editors::editor;
@@ -981,6 +982,106 @@ pub fn add_newline_above(ed: &mut editor, count: usize) {
 
     let new_sel = cs.map_selection(sel.clone());
     let doc = ed.active_doc_mut();
+    doc.apply(&cs, Some(new_sel));
+    ed.ensure_active_cursor_visible();
+}
+
+/// Increments or decrements the integer under (or immediately after on the
+/// same line as) each selection by `delta`. Supports signed decimal integers.
+///
+/// # Panics
+///
+/// May panic if text indices are out of bounds for the document buffer.
+pub fn increment_number(ed: &mut editor, delta: isize) {
+    let doc = ed.active_doc_mut();
+    let buffer = doc.text();
+    let sel = doc.selection();
+    let doc_len = buffer.char_len();
+
+    let mut ops: Vec<(usize, usize, String)> = Vec::new();
+
+    for r in sel.ranges() {
+        let cursor = r.cursor(buffer);
+        let line_idx = buffer.byte_to_line(buffer.char_to_byte(cursor));
+        let line_start_byte = buffer.line_to_byte(line_idx).unwrap_or(0);
+        let line_start_char = buffer.byte_to_char(line_start_byte);
+        let next_line_byte = buffer
+            .line_to_byte(line_idx + 1)
+            .unwrap_or_else(|| buffer.byte_len());
+        let line_end_char = buffer.byte_to_char(next_line_byte);
+
+        // Find the first digit at or after the cursor on this line.
+        let mut digit_pos = cursor;
+        while digit_pos < line_end_char {
+            if let Some(ch) = buffer.char_at(digit_pos) {
+                if ch.is_ascii_digit() {
+                    break;
+                }
+            }
+            digit_pos = next_grapheme_boundary(buffer, digit_pos);
+        }
+        if digit_pos >= line_end_char {
+            continue; // No digit on this line
+        }
+
+        // Expand backward to include optional leading '-'.
+        let mut num_start = digit_pos;
+        if num_start > line_start_char {
+            let prev = prev_grapheme_boundary(buffer, num_start);
+            if let Some(ch) = buffer.char_at(prev) {
+                if ch == '-' && prev > line_start_char {
+                    let prev2 = prev_grapheme_boundary(buffer, prev);
+                    match buffer.char_at(prev2) {
+                        Some(c) if !c.is_ascii_digit() => num_start = prev,
+                        None => num_start = prev,
+                        _ => {}
+                    }
+                }
+            }
+        }
+
+        // Expand forward to include all digits.
+        let mut num_end = digit_pos;
+        while num_end < line_end_char {
+            match buffer.char_at(num_end) {
+                Some(ch) if ch.is_ascii_digit() => {
+                    num_end = next_grapheme_boundary(buffer, num_end);
+                }
+                _ => break,
+            }
+        }
+
+        let num_str: String = buffer.slice_chars(num_start..num_end).chars().collect();
+        if let Ok(mut num) = num_str.parse::<i64>() {
+            num = num.saturating_add(delta as i64);
+            ops.push((num_start, num_end, num.to_string()));
+        }
+    }
+
+    if ops.is_empty() {
+        return;
+    }
+
+    ops.sort_by_key(|&(start, _, _)| start);
+
+    let mut cs = change_set::new(doc_len);
+    let mut last_pos = 0;
+
+    for (start, end, new_text) in ops {
+        if start > last_pos {
+            cs.retain(start - last_pos);
+        }
+        if end > start {
+            cs.delete(end - start);
+        }
+        cs.insert(&new_text);
+        last_pos = end;
+    }
+    if last_pos < doc_len {
+        cs.retain(doc_len - last_pos);
+    }
+
+    let new_sel = cs.map_selection(sel.clone());
     doc.apply(&cs, Some(new_sel));
     ed.ensure_active_cursor_visible();
 }

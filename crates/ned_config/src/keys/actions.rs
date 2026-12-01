@@ -103,6 +103,10 @@ pub enum action {
     earlier,
     /// Step forward in undo history (`Alt-U`).
     later,
+    /// Increment the number under each selection (`C-a`).
+    increment,
+    /// Decrement the number under each selection (`C-x`).
+    decrement,
     /// Invert letter casing of selection (`~`).
     switch_case,
     /// Convert selection to lowercase (`` ` ``).
