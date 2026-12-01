@@ -12,6 +12,7 @@ use ned_core::editor as editor_state;
 use ned_tui::geometry::{point, Point};
 use ned_tui::output::style::Style;
 use ned_tui::Screen;
+use std::time::{Duration, Instant};
 
 use crate::picker::picker_state;
 use crate::prompt::prompt_state;
@@ -89,6 +90,18 @@ pub fn render_frame(
     } else if let Some(p) = picker {
         picker::render_picker(screen, ed, p, width, height)
     } else {
+        // Auto-expire status messages that have passed their expiry instant.
+        let now = Instant::now();
+        if let Some(expires_at) = ed.status_message_expires_at {
+            if now >= expires_at {
+                ed.status_message = None;
+                ed.status_message_expires_at = None;
+            }
+        } else if ed.status_message.is_some() {
+            // Message set without an explicit expiry: assign default duration.
+            ed.status_message_expires_at = Some(now + Duration::from_secs(3));
+        }
+
         if let Some(msg) = &ed.status_message {
             draw_str(screen, 0, cmdline_row, msg, &cmdline_style, width);
         }

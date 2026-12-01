@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use ::ned_config::{action, key_event, key_trie_node, mode, ned_config};
 use ned_lsp::client as lsp_client;
@@ -25,6 +26,9 @@ pub mod view_ops;
 
 /// Maximum number of jumplist entries retained.
 const MAX_JUMPLIST: usize = 256;
+
+/// Default auto-expiration duration for status line messages (3 seconds).
+const DEFAULT_STATUS_DURATION: Duration = Duration::from_secs(3);
 
 /// A history of cursor positions for backward/forward navigation (`C-o`/`C-i`).
 #[derive(Debug, Clone)]
@@ -130,6 +134,8 @@ pub struct editor {
     pub key_prefix: Option<key_trie_node>,
     /// Ephemeral status line message.
     pub status_message: Option<String>,
+    /// Instant at which `status_message` should auto-expire (None = no expiry).
+    pub status_message_expires_at: Option<Instant>,
     /// Floating hover documentation popup text.
     pub hover_popup: Option<String>,
     /// Active search pattern query string.
@@ -166,6 +172,9 @@ impl editor {
             .warnings
             .first()
             .map(|w| format!("Config warning: {w}"));
+        let status_expires = status_message
+            .as_ref()
+            .map(|_| Instant::now() + DEFAULT_STATUS_DURATION);
 
         Self {
             documents: docs,
@@ -189,6 +198,7 @@ impl editor {
             syntax_history: Vec::new(),
             key_prefix: None,
             status_message,
+            status_message_expires_at: status_expires,
             hover_popup: None,
             search_query: None,
             should_quit: false,
@@ -241,6 +251,17 @@ impl editor {
         git_ops::refresh_diff(self, doc_id);
         self.start_lsp_for_doc(doc_id);
         Ok(doc_id)
+    }
+
+    /// Sets a status line message that auto-expires after `secs` seconds.
+    ///
+    /// The message is shown on the command line and cleared automatically
+    /// once the expiry instant passes (handled during render), or sooner if
+    /// the user presses a key (the message is consumed by the key handler).
+    #[inline]
+    pub fn set_status_message(&mut self, msg: impl Into<String>, secs: u64) {
+        self.status_message = Some(msg.into());
+        self.status_message_expires_at = Some(Instant::now() + Duration::from_secs(secs));
     }
 
     /// Creates a new view displaying `doc_id` with specified dimensions.
@@ -1415,7 +1436,7 @@ impl editor {
                 Ok(c) => {
                     let _ = c.initialize(std::time::Duration::from_millis(2000));
                     self.lsp_clients.insert(lang_name.clone(), c);
-                    self.status_message = Some(format!("LSP started for '{lang_name}'"));
+                    self.set_status_message(format!("LSP started for '{lang_name}'"), 3);
                 }
                 Err(e) => {
                     self.status_message = Some(format!("failed to start LSP for '{lang_name}': {e}"));
