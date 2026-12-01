@@ -1,8 +1,9 @@
 //! Mode dispatching and keyboard event routing for the editor.
 
-use ned_config::{key_code, key_event, key_trie, mode};
+use ned_config::{action, key_code, key_event, key_trie, mode};
 
 use crate::editors::editor;
+use crate::editors::insert_record_op;
 
 /// Handles an incoming keyboard event by dispatching against the active mode keymap or prefix trie.
 ///
@@ -40,6 +41,17 @@ fn handle_insert_key(ed: &mut editor, ev: key_event) -> bool {
                 key_trie::action(act) => {
                     let a = *act;
                     ed.dispatch(a);
+                    if let Some(ops) = ed.recording_insert.as_mut() {
+                        match a {
+                            action::insert_newline => ops.push(insert_record_op::newline),
+                            action::insert_tab => ops.push(insert_record_op::tab),
+                            action::delete_char_backward => ops.push(insert_record_op::backspace),
+                            action::kill_to_line_start => ops.push(insert_record_op::kill_to_line_start),
+                            action::kill_to_line_end => ops.push(insert_record_op::kill_to_line_end),
+                            action::delete_char_forward => ops.push(insert_record_op::delete_forward),
+                            _ => {}
+                        }
+                    }
                     return true;
                 }
                 key_trie::sequence(acts) => {
@@ -61,6 +73,9 @@ fn handle_insert_key(ed: &mut editor, ev: key_event) -> bool {
                 crate::editors::edit_ops::insert_char_pair(ed, ch);
             } else {
                 ed.insert_char(ch);
+            }
+            if let Some(ops) = ed.recording_insert.as_mut() {
+                ops.push(insert_record_op::insert_char(ch));
             }
             return true;
         }

@@ -317,4 +317,6 @@ pub enum action {
     // --- No operation ---
     /// No operation.
     no_op,
+    /// Repeat the last recorded insert sequence (`.`).
+    repeat_last_insert,
 }

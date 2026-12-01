@@ -46,6 +46,27 @@ impl jumplist {
     }
 }
 
+/// A single insert-mode edit operation recorded for `.` repeat.
+#[derive(Debug, Clone)]
+pub enum insert_record_op {
+    /// Inserted a literal character.
+    insert_char(char),
+    /// Inserted a newline.
+    newline,
+    /// Inserted a tab.
+    tab,
+    /// Deleted one character backward.
+    backspace,
+    /// Deleted one word backward (`C-w`).
+    delete_word_backward,
+    /// Deleted one character forward (`C-d` / `Delete`).
+    delete_forward,
+    /// Killed from cursor to start of line (`C-u`).
+    kill_to_line_start,
+    /// Killed from cursor to end of line (`C-k`).
+    kill_to_line_end,
+}
+
 /// Kind of the last motion, used for repeating with `Alt-.`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum last_motion_kind {
@@ -98,6 +119,10 @@ pub struct editor {
     pub pending_insert_register: bool,
     /// Jumplist for backward/forward navigation (`C-o`/`C-i`/`C-s`).
     pub jumplist: jumplist,
+    /// Insert-mode operations currently being recorded (`. `repeat).
+    pub recording_insert: Option<Vec<insert_record_op>>,
+    /// Last recorded insert-mode sequence, for `.` repeat.
+    pub last_insert: Option<Vec<insert_record_op>>,
     /// History of selections before syntax expansions for shrink navigation (`Alt-i`).
     pub syntax_history: Vec<(usize, ned_text::selection)>,
     /// Pending key prefix tree for multi-keystroke combinations (e.g. `g`, `]`, `[`).
@@ -156,6 +181,8 @@ impl editor {
             last_motion: None,
             pending_insert_register: false,
             jumplist: jumplist::new(),
+            recording_insert: None,
+            last_insert: None,
             syntax_history: Vec::new(),
             key_prefix: None,
             status_message,
@@ -347,6 +374,7 @@ impl editor {
 
             // --- Mode switching ---
             action::insert_mode => {
+                self.recording_insert = Some(Vec::new());
                 self.mode = mode::insert;
             }
             action::append_mode => {
@@ -355,6 +383,7 @@ impl editor {
                     move_horizontally(doc.text(), r, direction::forward, 1, movement::move_)
                 });
                 doc.set_selection(sel);
+                self.recording_insert = Some(Vec::new());
                 self.mode = mode::insert;
                 self.ensure_active_cursor_visible();
             }
@@ -364,6 +393,7 @@ impl editor {
                     move_first_non_whitespace(doc.text(), r, movement::move_)
                 });
                 doc.set_selection(sel);
+                self.recording_insert = Some(Vec::new());
                 self.mode = mode::insert;
                 self.ensure_active_cursor_visible();
             }
@@ -373,10 +403,12 @@ impl editor {
                     move_line_end(doc.text(), r, movement::move_)
                 });
                 doc.set_selection(sel);
+                self.recording_insert = Some(Vec::new());
                 self.mode = mode::insert;
                 self.ensure_active_cursor_visible();
             }
             action::open_below => {
+                self.recording_insert = Some(Vec::new());
                 {
                     let doc = self.active_doc_mut();
                     let sel = apply_motion(doc.text(), doc.selection(), |r| {
@@ -388,6 +420,7 @@ impl editor {
                 self.mode = mode::insert;
             }
             action::open_above => {
+                self.recording_insert = Some(Vec::new());
                 {
                     let doc = self.active_doc_mut();
                     let sel = apply_motion(doc.text(), doc.selection(), |r| {
@@ -409,6 +442,11 @@ impl editor {
                 self.mode = mode::select;
             }
             action::normal_mode => {
+                if let Some(ops) = self.recording_insert.take() {
+                    if !ops.is_empty() {
+                        self.last_insert = Some(ops);
+                    }
+                }
                 self.mode = mode::normal;
             }
             action::command_mode => {
@@ -908,6 +946,40 @@ impl editor {
             }
 
             action::no_op => {}
+            action::repeat_last_insert => {
+                let count = self.count.take().unwrap_or(1);
+                let ops = match &self.last_insert {
+                    Some(ops) => ops.clone(),
+                    None => return,
+                };
+                let was_recording = self.recording_insert.take();
+                for _ in 0..count {
+                    for op in &ops {
+                        match op {
+                            insert_record_op::insert_char(ch) => self.insert_char(*ch),
+                            insert_record_op::newline => self.insert_newline(),
+                            insert_record_op::tab => {
+                                let tab_str = " ".repeat(self.config.editor.tab_width);
+                                self.insert_string(&tab_str);
+                            }
+                            insert_record_op::backspace => self.delete_backward(),
+                            insert_record_op::delete_forward => {
+                                crate::editors::edit_ops::delete_char_forward(self);
+                            }
+                            insert_record_op::kill_to_line_start => {
+                                crate::editors::edit_ops::kill_to_line_start(self);
+                            }
+                            insert_record_op::kill_to_line_end => {
+                                crate::editors::edit_ops::kill_to_line_end(self);
+                            }
+                            insert_record_op::delete_word_backward => {}
+                        }
+                    }
+                }
+                self.recording_insert = was_recording;
+                self.mode = mode::normal;
+                self.ensure_active_cursor_visible();
+            }
         }
     }
 
