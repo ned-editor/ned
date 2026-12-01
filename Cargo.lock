@@ -44,7 +44,7 @@ checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 
 [[package]]
 name = "ned"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "ned_config",
  "ned_core",
@@ -60,7 +60,7 @@ dependencies = [
 
 [[package]]
 name = "ned_config"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "ned_lsp",
  "serde",
@@ -69,7 +69,7 @@ dependencies = [
 
 [[package]]
 name = "ned_core"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "ned_config",
  "ned_git",
@@ -85,18 +85,18 @@ dependencies = [
 
 [[package]]
 name = "ned_fuzz"
-version = "0.1.3"
+version = "0.1.4"
 
 [[package]]
 name = "ned_git"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "yokio",
 ]
 
 [[package]]
 name = "ned_lsp"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "serde",
  "serde_json",
@@ -105,22 +105,22 @@ dependencies = [
 
 [[package]]
 name = "ned_regex"
-version = "0.1.3"
+version = "0.1.4"
 
 [[package]]
 name = "ned_rope"
-version = "0.1.3"
+version = "0.1.4"
 
 [[package]]
 name = "ned_text"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "ned_rope",
 ]
 
 [[package]]
 name = "ned_tree"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "ned_rope",
  "serde",
@@ -129,7 +129,7 @@ dependencies = [
 
 [[package]]
 name = "ned_tui"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "libc",
  "windows-sys",

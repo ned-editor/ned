@@ -1,7 +1,7 @@
 # ned — Not Exactly an IDE
 
-A pure, ultra-fast modal terminal text editor written in Rust. No language servers,
-no background daemons, no bloat. Just you, your keyboard, and your files.
+A pure, ultra-fast modal terminal text editor written in Rust. No background daemons,
+no bloat. Just you, your keyboard, and your files.
 
 ---
 
@@ -31,6 +31,9 @@ running in the background.
 - **Regex search** — Full regex search and replace with live highlighting.
 - **Language-aware indentation and comments** — Newlines auto-indent to context;
   `gc` and `gC` toggle line and block comments per language.
+- **LSP integration** — Language Server Protocol support for hover, go-to-definition,
+  diagnostics, and completions. Enable with `[editor.lsp] enabled = true` and configure
+  a server per language via `[[language]] language-server` in `languages.toml`.
 - **Config and runtime discovery** — Looks in `.ned/` at the repo root, then your user
   config directory, then falls back to built-in defaults. It always starts.
 
@@ -45,6 +48,46 @@ Ned works without any of these. They unlock specific features when present on `P
 | `git` | Diff gutter and branch name in the status line |
 | `curl` | `--fetch-themes` and `--fetch-grammars` CLI flags |
 | `wl-copy` / `xclip` / `pbcopy` / `termux-clipboard-set` | System clipboard integration |
+| `rust-analyzer` / `pylsp` / `gopls` / `clangd` | Language servers for LSP features |
+
+---
+
+## LSP (Language Server Protocol)
+
+Ned includes an LSP client that talks to language servers over stdio. It is **disabled by default**.
+
+### Enable it
+
+Add to your `~/.ned/config.toml`:
+
+```toml
+[editor.lsp]
+enabled = true
+```
+
+Or toggle at runtime with `:set lsp-enabled true`.
+
+### Configure servers per language
+
+In `~/.ned/languages.toml` (or `runtime/languages.toml`), add a `language-server` table to each `[[language]]`:
+
+```toml
+[[language]]
+name = "rust"
+file-types = ["rs"]
+language-server = { command = "rust-analyzer", args = [] }
+```
+
+### Use it
+
+- Open a file of a configured language — the server starts automatically
+- Diagnostics appear as colored dots in the gutter (`●`)
+- `]d` / `[d` — jump to next/previous diagnostic
+- `Space d` — open the diagnostics picker
+- `Space k` — hover at cursor
+- `gd` — go to definition
+
+The status line shows `LSP` when a server is connected, `LSP-?` when enabled but connecting, and `LSP-DIS` when disabled. Status messages (e.g. `"LSP started for 'rust'"`) auto-expire after 3 seconds.
 
 ---
 
