@@ -70,6 +70,8 @@ pub struct editor {
     pub pending_find_char: Option<(direction, bool)>,
     /// Last motion performed, for `Alt-.` repeat.
     pub last_motion: Option<last_motion_kind>,
+    /// Awaiting a register name after `C-r` in Insert mode.
+    pub pending_insert_register: bool,
     /// History of selections before syntax expansions for shrink navigation (`Alt-i`).
     pub syntax_history: Vec<(usize, ned_text::selection)>,
     /// Pending key prefix tree for multi-keystroke combinations (e.g. `g`, `]`, `[`).
@@ -126,6 +128,7 @@ impl editor {
             pending_surround: None,
             pending_find_char: None,
             last_motion: None,
+            pending_insert_register: false,
             syntax_history: Vec::new(),
             key_prefix: None,
             status_message,
@@ -686,6 +689,19 @@ impl editor {
             }
             action::delete_char_backward => {
                 self.delete_backward();
+            }
+            action::kill_to_line_start => {
+                crate::editors::edit_ops::kill_to_line_start(self);
+            }
+            action::kill_to_line_end => {
+                crate::editors::edit_ops::kill_to_line_end(self);
+            }
+            action::delete_char_forward => {
+                crate::editors::edit_ops::delete_char_forward(self);
+            }
+            action::insert_register => {
+                self.pending_insert_register = true;
+                self.status_message = Some("register: ".to_string());
             }
             // --- Language & editor actions ---
             action::delete_word_backward

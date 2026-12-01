@@ -233,6 +233,14 @@ pub enum action {
     delete_char_backward,
     /// Delete word backward (`C-w`).
     delete_word_backward,
+    /// Delete from cursor to start of line (`C-u`).
+    kill_to_line_start,
+    /// Delete from cursor to end of line (`C-k`).
+    kill_to_line_end,
+    /// Delete one character forward (`C-d` / `Delete`).
+    delete_char_forward,
+    /// Insert contents of a register at cursor (`C-r`).
+    insert_register,
 
     // --- View alignment & scrolling ---
     /// Align current line to center of view (`zz` or `zc`).

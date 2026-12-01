@@ -18,6 +18,21 @@ pub fn handle_key(ed: &mut editor, ev: key_event) -> bool {
 
 /// Dispatches a key event in Insert mode.
 fn handle_insert_key(ed: &mut editor, ev: key_event) -> bool {
+    // Handle pending register insertion (`C-r <reg>` in insert mode)
+    if ed.pending_insert_register {
+        ed.pending_insert_register = false;
+        if let key_code::char(reg) = ev.code {
+            if !ev.modifiers.ctrl && !ev.modifiers.alt {
+                let values = crate::editors::edit_ops::read_register(ed, reg);
+                if let Some(text) = values.and_then(|v| v.into_iter().next()) {
+                    crate::editors::edit_ops::insert_string(ed, &text);
+                }
+                return true;
+            }
+        }
+        return true;
+    }
+
     // Check insert mode keybindings first (e.g. Esc -> normal_mode, Backspace)
     if let Some(trie) = ed.config.keys.get(&mode::insert) {
         if let Some(entry) = trie.get(&ev) {

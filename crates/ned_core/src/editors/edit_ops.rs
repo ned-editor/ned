@@ -1145,6 +1145,125 @@ pub fn search_selection(ed: &mut editor, detect_word_boundaries: bool) {
     ed.status_message = Some(format!("search: {query}"));
 }
 
+/// Deletes from each selection's cursor position back to the start of its line (`C-u`).
+///
+/// # Panics
+///
+/// May panic if text indices are out of bounds for the document buffer.
+pub fn kill_to_line_start(ed: &mut editor) {
+    let doc = ed.active_doc_mut();
+    let buffer = doc.text();
+    let doc_len = buffer.char_len();
+    let sel = doc.selection();
+    let mut cs = change_set::new(doc_len);
+    let mut last_pos = 0;
+
+    for r in sel.ranges() {
+        let cursor = r.cursor(buffer);
+        let line_idx = buffer.byte_to_line(buffer.char_to_byte(cursor));
+        let line_start_byte = buffer.line_to_byte(line_idx).unwrap_or(0);
+        let line_start_char = buffer.byte_to_char(line_start_byte);
+
+        if cursor > line_start_char {
+            if line_start_char > last_pos {
+                cs.retain(line_start_char - last_pos);
+            }
+            cs.delete(cursor - line_start_char);
+            last_pos = cursor;
+        }
+    }
+
+    if last_pos < doc_len {
+        cs.retain(doc_len - last_pos);
+    }
+
+    let new_sel = cs.map_selection(sel.clone());
+    doc.apply(&cs, Some(new_sel));
+    ed.ensure_active_cursor_visible();
+}
+
+/// Deletes from each selection's cursor position to the end of its line (`C-k`).
+///
+/// # Panics
+///
+/// May panic if text indices are out of bounds for the document buffer.
+pub fn kill_to_line_end(ed: &mut editor) {
+    let doc = ed.active_doc_mut();
+    let buffer = doc.text();
+    let doc_len = buffer.char_len();
+    let sel = doc.selection();
+    let mut cs = change_set::new(doc_len);
+    let mut last_pos = 0;
+
+    for r in sel.ranges() {
+        let cursor = r.cursor(buffer);
+        let line_idx = buffer.byte_to_line(buffer.char_to_byte(cursor));
+        let next_line_byte = buffer
+            .line_to_byte(line_idx + 1)
+            .unwrap_or_else(|| buffer.byte_len());
+        let mut line_end_char = buffer.byte_to_char(next_line_byte);
+        while line_end_char > 0 {
+            if let Some(ch) = buffer.char_at(line_end_char - 1) {
+                if char_is_line_ending(ch) {
+                    line_end_char -= 1;
+                    continue;
+                }
+            }
+            break;
+        }
+
+        if line_end_char > cursor {
+            if cursor > last_pos {
+                cs.retain(cursor - last_pos);
+            }
+            cs.delete(line_end_char - cursor);
+            last_pos = line_end_char;
+        }
+    }
+
+    if last_pos < doc_len {
+        cs.retain(doc_len - last_pos);
+    }
+
+    let new_sel = cs.map_selection(sel.clone());
+    doc.apply(&cs, Some(new_sel));
+    ed.ensure_active_cursor_visible();
+}
+
+/// Deletes one grapheme forward from each selection's cursor position (`C-d` / `Delete`).
+///
+/// # Panics
+///
+/// May panic if text indices are out of bounds for the document buffer.
+pub fn delete_char_forward(ed: &mut editor) {
+    let doc = ed.active_doc_mut();
+    let buffer = doc.text();
+    let doc_len = buffer.char_len();
+    let sel = doc.selection();
+    let mut cs = change_set::new(doc_len);
+    let mut last_pos = 0;
+
+    for r in sel.ranges() {
+        let cursor = r.cursor(buffer);
+        let next = next_grapheme_boundary(buffer, cursor);
+        if next > cursor && next <= doc_len {
+            if cursor > last_pos {
+                cs.retain(cursor - last_pos);
+            }
+            cs.delete(next - cursor);
+            last_pos = next;
+        }
+    }
+
+    if last_pos < doc_len {
+        cs.retain(doc_len - last_pos);
+    }
+
+    let new_sel = cs.map_selection(sel.clone());
+    doc.apply(&cs, Some(new_sel));
+    ed.ensure_active_cursor_visible();
+}
+
 /// Copies current selection ranges to adjacent line above or below.
 ///
 /// # Panics
