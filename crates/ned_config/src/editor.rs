@@ -336,7 +336,7 @@ pub struct lsp_config {
 impl Default for lsp_config {
     fn default() -> Self {
         Self {
-            enabled: true,
+            enabled: false,
             show_diagnostics: true,
             show_completion: true,
             show_signature_help: true,

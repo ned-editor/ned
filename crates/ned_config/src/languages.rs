@@ -48,6 +48,20 @@ impl Default for indent_config {
     }
 }
 
+/// LSP server association for a language, loaded from configuration.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub struct lsp_server_config {
+    /// Executable binary path or command name.
+    pub command: String,
+    /// Command-line arguments.
+    #[serde(default)]
+    pub args: Vec<String>,
+    /// Optional root directory override (defaults to workspace root detection).
+    #[serde(default)]
+    pub root_path: Option<String>,
+}
+
 /// Configuration options and tool associations for a single programming language.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct language_config {
@@ -77,6 +91,9 @@ pub struct language_config {
     /// Default tab indentation width.
     #[serde(default = "default_tab_width")]
     pub tab_width: usize,
+    /// Associated language server configuration, if any.
+    #[serde(default)]
+    pub language_server: Option<lsp_server_config>,
 }
 
 /// Registry managing all available language definitions and file type associations.
