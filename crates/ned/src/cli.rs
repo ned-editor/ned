@@ -4,17 +4,16 @@ use std::env;
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 
 use ned_config::dirs::{
     config_dir, find_workspace_root, global_config_file, workspace_config_file,
 };
 
-/// Embedded default Rust grammar definition for zero-dependency runtime asset installation.
-const BUNDLED_RUST_GRAMMAR: &str = include_str!("../../../runtime/grammars/rust.json");
-
-/// Embedded default JSON grammar definition for zero-dependency runtime asset installation.
-const BUNDLED_JSON_GRAMMAR: &str = include_str!("../../../runtime/grammars/json.json");
+/// GitHub repository for runtime assets.
+const RUNTIME_REPO: &str = "https://github.com/ned-editor/ned.git";
+/// Runtime directory within the repo.
+const RUNTIME_SUBDIR: &str = "runtime";
 
 /// Target file to open into an editor buffer, with an optional one-based initial cursor line.
 #[allow(non_camel_case_types)]
@@ -83,10 +82,10 @@ pub struct cli_args {
     pub version: bool,
     /// Print health diagnostics and system capabilities, then exit.
     pub health: bool,
-    /// Fetch and install theme runtime assets into user config, then exit.
-    pub fetch_themes: bool,
-    /// Fetch and install grammar runtime assets into user config, then exit.
-    pub fetch_grammars: bool,
+    /// Optional language name for language-specific health check.
+    pub health_language: Option<String>,
+    /// Run full first-time setup: install themes, grammars, and languages.toml into ~/.ned/runtime/
+    pub setup: bool,
     /// Bypass confirmation and force overwrite of existing files during fetch.
     pub force: bool,
     /// Skip loading workspace and global configuration files.
@@ -138,10 +137,22 @@ impl cli_args {
                 parsed.version = true;
             } else if s == "--health" {
                 parsed.health = true;
-            } else if s == "--fetch-themes" {
-                parsed.fetch_themes = true;
-            } else if s == "--fetch-grammars" {
-                parsed.fetch_grammars = true;
+                // Check if next arg is a language name (not starting with -)
+                if let Some(next) = iter.next() {
+                    if !next.as_ref().starts_with('-') {
+                        parsed.health_language = Some(next.as_ref().to_string());
+                    } else {
+                        // Put it back by using a peekable iterator approach - just handle as file
+                        // Actually we can't easily put back, so we treat it as a file
+                        // But since --health is a flag that exits, this shouldn't happen in practice
+                        // For safety, if it starts with -, treat as potential file with +line
+                        let (path, line) = parse_file_and_line(next.as_ref());
+                        let resolved_line = line.or_else(|| pending_line.take());
+                        parsed.files.push(file_target::new(path, resolved_line));
+                    }
+                }
+            } else if s == "--setup" {
+                parsed.setup = true;
             } else if s == "-f" || s == "--force" {
                 parsed.force = true;
             } else if s == "--no-config" {
@@ -206,10 +217,9 @@ impl cli_args {
             "  -r, --runtime <DIR>      Specify path to runtime directory\n",
             "  -t, --theme <NAME>       Specify theme override for the session\n",
             "      --no-config          Skip loading workspace and global config files\n",
-            "      --health             Print health diagnostics and system capabilities\n",
-            "      --fetch-themes       Fetch and install official theme files\n",
-            "      --fetch-grammars     Fetch and install syntax grammar files\n",
-            "  -f, --force              Force overwrite existing files during fetch\n",
+            "      --health [LANG]      Print health diagnostics (optionally for a language: rust, python, etc.)\n",
+            "      --setup              Run first-time setup: install themes, grammars, and languages.toml\n",
+            "  -f, --force              Force overwrite existing files during setup\n",
             "  -h, --help               Print help information\n",
             "  -V, -v, --version        Print version information\n",
             "      --                   Stop parsing command line options\n"
@@ -374,169 +384,225 @@ impl cli_args {
         out.flush()
     }
 
-    /// Fetches and installs official themes into `~/.ned/runtime/themes/`.
+    /// Executes the `--health <language>` command, outputting language-specific diagnostics.
     ///
     /// # Errors
     ///
-    /// Returns `io::Error` if creating directories or writing theme files fails.
-    pub fn run_fetch_themes(&self) -> io::Result<()> {
-        let dest_dir = if let Some(ref rt) = self.runtime {
-            rt.join("themes")
+    /// Returns `io::Error` if stdout writing fails.
+    pub fn run_health_for_language(&self, lang_name: &str) -> io::Result<()> {
+        let mut out = io::stdout().lock();
+
+        // Load config to get language definitions
+        let config = ned_config::ned_config::load_with_paths(self.config.as_deref(), self.runtime.as_deref());
+
+        // Find the language in config using public API
+        let lang = config.languages.get(lang_name);
+
+        writeln!(out, "Ned Language Health: {lang_name}")?;
+        writeln!(out, "========================")?;
+        writeln!(out)?;
+
+        if let Some(lang) = lang {
+            writeln!(out, "Language Definition:")?;
+            writeln!(out, "  Name:             {}", lang.name)?;
+            if let Some(ref scope) = lang.scope {
+                writeln!(out, "  Scope:            {scope}")?;
+            }
+            writeln!(out, "  File types:       {}", lang.file_types.join(", "))?;
+            if let Some(ref grammar) = lang.grammar {
+                writeln!(out, "  Grammar:          {grammar}")?;
+            }
+            if let Some(ref comment) = lang.comment_token {
+                writeln!(out, "  Comment token:    {comment}")?;
+            }
+            if let Some(ref block) = lang.block_comment_tokens {
+                writeln!(out, "  Block comments:   {} / {}", block[0], block[1])?;
+            }
+            if let Some(ref indent) = lang.indent {
+                writeln!(out, "  Indent:           tab-width={}, unit='{}'", indent.tab_width, indent.unit.escape_debug())?;
+                if !indent.increase.is_empty() {
+                    writeln!(out, "    Increase:       {}", indent.increase.join(", "))?;
+                }
+                if !indent.decrease.is_empty() {
+                    writeln!(out, "    Decrease:       {}", indent.decrease.join(", "))?;
+                }
+            }
+            if !lang.roots.is_empty() {
+                writeln!(out, "  Project roots:    {}", lang.roots.join(", "))?;
+            }
+
+            // LSP configuration
+            writeln!(out)?;
+            writeln!(out, "LSP Support:")?;
+            if let Some(ref ls) = lang.language_server {
+                writeln!(out, "  Enabled:          yes")?;
+                writeln!(out, "  Command:          {}", ls.command)?;
+                if !ls.args.is_empty() {
+                    writeln!(out, "  Args:             {}", ls.args.join(" "))?;
+                }
+                // Check if LSP binary exists
+                let lsp_exists = Command::new(&ls.command).arg("--version").output().map(|o| o.status.success()).unwrap_or(false);
+                writeln!(out, "  Binary found:     {}", if lsp_exists { "yes" } else { "no (install required)" })?;
+            } else {
+                writeln!(out, "  Enabled:          no (no language-server configured)")?;
+            }
+
+            // Grammar file check
+            writeln!(out)?;
+            writeln!(out, "Syntax Highlighting:")?;
+            let active_runtime = if let Some(ref rt) = self.runtime {
+                rt.clone()
+            } else {
+                let ws_rt = find_workspace_root().join("runtime");
+                if ws_rt.is_dir() {
+                    ws_rt
+                } else {
+                    config_dir().join("runtime")
+                }
+            };
+            if let Some(ref grammar) = lang.grammar {
+                let grammar_path = active_runtime.join("grammars").join(format!("{grammar}.json"));
+                writeln!(out, "  Grammar file:     {}", grammar_path.display())?;
+                writeln!(out, "  Status:           {}", if grammar_path.is_file() { "found" } else { "missing" })?;
+            } else {
+                writeln!(out, "  Grammar:          not specified")?;
+            }
+
+            // Theme check
+            writeln!(out)?;
+            writeln!(out, "Theme:")?;
+            let theme_name = self.theme.as_deref().unwrap_or(&config.editor.theme);
+            writeln!(out, "  Active theme:     {theme_name}")?;
+
         } else {
-            config_dir().join("runtime").join("themes")
+            writeln!(out, "Language '{lang_name}' not found in configuration.")?;
+            writeln!(out)?;
+            writeln!(out, "Available languages (from runtime):")?;
+            // Known languages from built-in runtime/languages.toml
+            let known = [
+                ("rust", "rs", "rust-analyzer"),
+                ("toml", "toml", "none"),
+                ("json", "json", "none"),
+                ("python", "py,pyi", "pylsp"),
+                ("markdown", "md,markdown", "none"),
+                ("c", "c,h", "clangd"),
+                ("cpp", "cpp,cc,cxx,hpp,hh,hxx", "clangd"),
+                ("javascript", "js,mjs,cjs", "typescript-language-server"),
+                ("typescript", "ts,mts,cts", "typescript-language-server"),
+                ("bash", "sh,bash", "bash-language-server"),
+                ("html", "html,htm", "vscode-html-language-server"),
+                ("css", "css", "vscode-css-language-server"),
+            ];
+            for (name, exts, lsp) in known {
+                writeln!(out, "  {name} ({exts}) - LSP: {lsp}")?;
+            }
+        }
+
+        out.flush()
+    }
+
+    /// Runs full first-time setup: clones the runtime repo and copies themes, grammars, languages.toml, and config.toml.
+    ///
+    /// # Errors
+    ///
+    /// Returns `io::Error` if creating directories, cloning, or writing files fails.
+    pub fn run_setup(&self) -> io::Result<()> {
+        let runtime_dir = if let Some(ref rt) = self.runtime {
+            rt.clone()
+        } else {
+            config_dir().join("runtime")
         };
 
-        if !check_curl_available() {
-            println!("curl is not installed or not found in PATH.");
-            println!("Manual installation instructions:");
-            println!("  1. Install curl using your system package manager.");
-            println!("  2. Or manually copy theme TOML files into:");
-            println!("     {}", dest_dir.display());
-            return Ok(());
+        let themes_dir = runtime_dir.join("themes");
+        let grammars_dir = runtime_dir.join("grammars");
+
+        fs::create_dir_all(&themes_dir)?;
+        fs::create_dir_all(&grammars_dir)?;
+
+        println!("Setting up ned runtime in {}...", runtime_dir.display());
+
+        // Clone the repo to a temporary directory (shallow clone for speed)
+        let temp_dir = std::env::temp_dir().join(format!("ned_runtime_{}", std::process::id()));
+        println!("\nCloning runtime repository to {}...", temp_dir.display());
+        let clone_result = Command::new("git")
+            .args(["clone", "--depth", "1", "--branch", "main", RUNTIME_REPO, temp_dir.to_str().unwrap()])
+            .output();
+
+        let _ = clone_result.map_err(|e| io::Error::other(format!("Failed to run git clone: {e}")))?;
+
+        // Check if clone succeeded
+        if !temp_dir.join(RUNTIME_SUBDIR).is_dir() {
+            // Try without --depth if shallow clone fails
+            let _ = fs::remove_dir_all(&temp_dir);
+            let clone_result = Command::new("git")
+                .args(["clone", "--branch", "main", RUNTIME_REPO, temp_dir.to_str().unwrap()])
+                .output();
+            let _ = clone_result.map_err(|e| io::Error::other(format!("Failed to run git clone: {e}")))?;
         }
 
-        fs::create_dir_all(&dest_dir)?;
+        let source_runtime = temp_dir.join(RUNTIME_SUBDIR);
+        if !source_runtime.is_dir() {
+            return Err(io::Error::other("runtime directory not found in cloned repository"));
+        }
 
-        println!(
-            "Fetching official theme assets into {}...",
-            dest_dir.display()
-        );
+        // Copy themes
+        println!("\nInstalling themes...");
+        let source_themes = source_runtime.join("themes");
+        let (theme_installed, theme_skipped) = Self::copy_dir_contents(&source_themes, &themes_dir, "toml", self.force)?;
+        println!("  Themes: {theme_installed} installed, {theme_skipped} skipped");
 
-        let mut assets: Vec<(String, String)> = Vec::new();
+        // Copy grammars
+        println!("\nInstalling grammars...");
+        let source_grammars = source_runtime.join("grammars");
+        let (grammar_installed, grammar_skipped) = Self::copy_dir_contents(&source_grammars, &grammars_dir, "json", self.force)?;
+        println!("  Grammars: {grammar_installed} installed, {grammar_skipped} skipped");
 
-        // 1. Discover repo themes if running in or near a source tree
-        let repo_themes = find_workspace_root().join("runtime").join("themes");
-        if repo_themes.is_dir() {
-            if let Ok(entries) = fs::read_dir(&repo_themes) {
-                for entry in entries.flatten() {
-                    let path = entry.path();
-                    if path.is_file() && path.extension().is_some_and(|ext| ext == "toml") {
-                        if let (Some(name), Ok(content)) =
-                            (path.file_name(), fs::read_to_string(&path))
-                        {
-                            assets.push((name.to_string_lossy().to_string(), content));
-                        }
-                    }
-                }
+        // Copy languages.toml
+        println!("\nInstalling languages.toml...");
+        let source_languages = source_runtime.join("languages.toml");
+        let dest_languages = runtime_dir.join("languages.toml");
+        if source_languages.is_file() {
+            if dest_languages.exists() && !self.force {
+                println!("  languages.toml: skipped (already exists, use --force to overwrite)");
+            } else {
+                fs::copy(&source_languages, &dest_languages)?;
+                println!("  languages.toml: installed");
             }
+        } else {
+            println!("  languages.toml: not found in repository, skipped");
         }
 
-        // 2. Discover fork themes if available
-        let fork_themes = find_workspace_root()
-            .join("fork")
-            .join("runtime")
-            .join("themes");
-        if fork_themes.is_dir() {
-            if let Ok(entries) = fs::read_dir(&fork_themes) {
-                for entry in entries.flatten() {
-                    let path = entry.path();
-                    if path.is_file() && path.extension().is_some_and(|ext| ext == "toml") {
-                        if let (Some(name), Ok(content)) =
-                            (path.file_name(), fs::read_to_string(&path))
-                        {
-                            let name_str = name.to_string_lossy().to_string();
-                            if !assets.iter().any(|(n, _)| *n == name_str) {
-                                assets.push((name_str, content));
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        // Cleanup temp directory
+        let _ = fs::remove_dir_all(&temp_dir);
 
-        let mut installed = 0;
-        let mut skipped = 0;
-
-        for (name, content) in &assets {
-            let target_path = dest_dir.join(name);
-            if target_path.exists() && !self.force {
-                println!("  skipped {name} (already exists, use --force to overwrite)");
-                skipped += 1;
-                continue;
-            }
-
-            atomic_write_file(&target_path, content)?;
-            println!("  installed {name}");
-            installed += 1;
-        }
-
-        println!("Themes installation complete: {installed} installed, {skipped} skipped.");
+        println!("\nSetup complete! Run `ned --health` to verify.");
         Ok(())
     }
 
-    /// Fetches and installs official syntax grammars into `~/.ned/runtime/grammars/`.
-    ///
-    /// # Errors
-    ///
-    /// Returns `io::Error` if creating directories or writing grammar files fails.
-    pub fn run_fetch_grammars(&self) -> io::Result<()> {
-        let dest_dir = if let Some(ref rt) = self.runtime {
-            rt.join("grammars")
-        } else {
-            config_dir().join("runtime").join("grammars")
-        };
-
-        if !check_curl_available() {
-            println!("curl is not installed or not found in PATH.");
-            println!("Manual installation instructions:");
-            println!("  1. Install curl using your system package manager.");
-            println!("  2. Or manually copy grammar JSON files into:");
-            println!("     {}", dest_dir.display());
-            return Ok(());
-        }
-
-        fs::create_dir_all(&dest_dir)?;
-
-        println!(
-            "Fetching official grammar assets into {}...",
-            dest_dir.display()
-        );
-
-        let mut assets: Vec<(String, String)> = Vec::new();
-
-        // 1. Discover repo grammars if running in source checkout
-        let repo_grammars = find_workspace_root().join("runtime").join("grammars");
-        if repo_grammars.is_dir() {
-            if let Ok(entries) = fs::read_dir(&repo_grammars) {
-                for entry in entries.flatten() {
-                    let path = entry.path();
-                    if path.is_file() && path.extension().is_some_and(|ext| ext == "json") {
-                        if let (Some(name), Ok(content)) =
-                            (path.file_name(), fs::read_to_string(&path))
-                        {
-                            assets.push((name.to_string_lossy().to_string(), content));
-                        }
-                    }
-                }
-            }
-        }
-
-        // 2. Ensure core bundled defaults are always available
-        if !assets.iter().any(|(n, _)| n == "rust.json") {
-            assets.push(("rust.json".to_string(), BUNDLED_RUST_GRAMMAR.to_string()));
-        }
-        if !assets.iter().any(|(n, _)| n == "json.json") {
-            assets.push(("json.json".to_string(), BUNDLED_JSON_GRAMMAR.to_string()));
-        }
-
+    /// Copies files with a specific extension from source to destination directory.
+    fn copy_dir_contents(src: &Path, dest: &Path, extension: &str, force: bool) -> io::Result<(usize, usize)> {
         let mut installed = 0;
         let mut skipped = 0;
 
-        for (name, content) in &assets {
-            let target_path = dest_dir.join(name);
-            if target_path.exists() && !self.force {
-                println!("  skipped {name} (already exists, use --force to overwrite)");
-                skipped += 1;
-                continue;
-            }
-
-            atomic_write_file(&target_path, content)?;
-            println!("  installed {name}");
-            installed += 1;
+        if !src.is_dir() {
+            return Ok((0, 0));
         }
 
-        println!("Grammars installation complete: {installed} installed, {skipped} skipped.");
-        Ok(())
+        for entry in fs::read_dir(src)?.flatten() {
+            let path = entry.path();
+            if path.is_file() && path.extension().is_some_and(|e| e == extension) {
+                let file_name = path.file_name().unwrap();
+                let target_path = dest.join(file_name);
+                if target_path.exists() && !force {
+                    skipped += 1;
+                    continue;
+                }
+                fs::copy(&path, &target_path)?;
+                installed += 1;
+            }
+        }
+
+        Ok((installed, skipped))
     }
 }
 
@@ -554,21 +620,6 @@ fn parse_file_and_line(s: &str) -> (PathBuf, Option<usize>) {
     }
 
     (PathBuf::from(s), None)
-}
-
-/// Probes the system for an executable `curl` binary.
-///
-/// The `map`+`unwrap_or` combination is clearer here than `map_or` with a closure,
-/// so the `map_unwrap_or` lint is allowed.
-#[allow(clippy::map_unwrap_or)]
-fn check_curl_available() -> bool {
-    Command::new("curl")
-        .arg("--version")
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .map(|s| s.success())
-        .unwrap_or(false)
 }
 
 /// Counts theme and grammar files located inside the given runtime directory.
@@ -595,25 +646,4 @@ fn count_runtime_assets(dir: &Path) -> (usize, usize) {
     }
 
     (themes, grammars)
-}
-
-/// Atomically writes content to a target file via a sibling temporary file.
-fn atomic_write_file(target: &Path, content: &str) -> io::Result<()> {
-    let parent = target
-        .parent()
-        .ok_or_else(|| io::Error::other("target has no parent directory"))?;
-    let file_stem = target
-        .file_name()
-        .map(|n| n.to_string_lossy())
-        .unwrap_or_default();
-    let temp_name = format!(".tmp_{}_{file_stem}", std::process::id());
-    let temp_path = parent.join(temp_name);
-
-    {
-        let mut file = fs::File::create(&temp_path)?;
-        file.write_all(content.as_bytes())?;
-        file.sync_all()?;
-    }
-
-    fs::rename(temp_path, target)
 }

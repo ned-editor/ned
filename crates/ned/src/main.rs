@@ -42,24 +42,21 @@ fn main() {
     }
 
     if parsed.health {
-        if let Err(e) = parsed.run_health() {
+        if let Some(ref lang) = parsed.health_language {
+            if let Err(e) = parsed.run_health_for_language(lang) {
+                eprintln!("ned health error: {e}");
+                process::exit(1);
+            }
+        } else if let Err(e) = parsed.run_health() {
             eprintln!("ned health error: {e}");
             process::exit(1);
         }
         return;
     }
 
-    if parsed.fetch_themes {
-        if let Err(e) = parsed.run_fetch_themes() {
-            eprintln!("ned fetch-themes error: {e}");
-            process::exit(3);
-        }
-        return;
-    }
-
-    if parsed.fetch_grammars {
-        if let Err(e) = parsed.run_fetch_grammars() {
-            eprintln!("ned fetch-grammars error: {e}");
+    if parsed.setup {
+        if let Err(e) = parsed.run_setup() {
+            eprintln!("ned setup error: {e}");
             process::exit(3);
         }
         return;
