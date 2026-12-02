@@ -5,9 +5,18 @@ use ned_core::editor;
 use ned_tui::geometry::point;
 use ned_tui::Screen;
 
+use crate::prompt::completion::completion_item;
 use crate::prompt::prompt_state;
 use crate::theme_bridge::{merge_style, style_for_scope};
 use crate::ui::{cursor_render_info, draw_str, wrap_text};
+
+/// Extracts the display string from a completion item.
+fn completion_name(item: &completion_item) -> &str {
+    match item {
+        completion_item::Command(cmd) => cmd.name,
+        completion_item::Arg(arg) => arg.as_str(),
+    }
+}
 
 /// Paints the prompt line, completion grid, and command documentation popup.
 #[must_use]
@@ -47,7 +56,7 @@ pub fn render_prompt(
         } else {
             let max_len = completions
                 .iter()
-                .map(|c| c.name.len() as u16)
+                .map(|c| completion_name(c).len() as u16)
                 .max()
                 .unwrap_or(base_width)
                 .max(base_width);
@@ -91,7 +100,7 @@ pub fn render_prompt(
                     }
                 }
 
-                draw_str(screen, x, y, item.name, item_style, x + col_width);
+                draw_str(screen, x, y, completion_name(item), item_style, x + col_width);
 
                 row += 1;
                 if row >= height {

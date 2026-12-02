@@ -4,7 +4,7 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use ned_config::theme;
+use ned_config::{editor_config, theme};
 use ned_text::selection;
 
 use crate::command_parser::{editor_command, parse_command};
@@ -334,196 +334,92 @@ pub fn execute_command(ed: &mut editor, cmd_str: &str) {
             ed.status_message = Some("formatted".to_string());
         }
         Ok(editor_command::set_option(k, v)) => {
-            match k.as_str() {
-                "scrolloff" => {
-                    if let Ok(val) = v.parse::<usize>() {
-                        ed.config.editor.scrolloff = val;
-                    }
-                }
-                "tab-width" => {
-                    if let Ok(val) = v.parse::<usize>() {
-                        ed.config.editor.tab_width = val;
-                    }
-                }
-                "cursor-column" => {
-                    if let Ok(val) = v.parse::<bool>() {
-                        ed.config.editor.cursor_column = val;
-                    }
-                }
-                "true-color" => {
-                    if let Ok(val) = v.parse::<bool>() {
-                        ed.config.editor.true_color = val;
-                    }
-                }
-                "insert-spaces" => {
-                    if let Ok(val) = v.parse::<bool>() {
-                        ed.config.editor.insert_spaces = val;
-                    }
-                }
-                "mouse" => {
-                    if let Ok(val) = v.parse::<bool>() {
-                        ed.config.editor.mouse = val;
-                    }
-                }
-                "auto-pairs" => {
-                    if let Ok(val) = v.parse::<bool>() {
-                        ed.config.editor.auto_pairs = val;
-                    }
-                }
-                "auto-save" => {
-                    if let Ok(val) = v.parse::<bool>() {
-                        ed.config.editor.auto_save = val;
-                    }
-                }
-                "soft-wrap" => {
-                    if let Ok(val) = v.parse::<bool>() {
-                        ed.config.editor.soft_wrap.enable = val;
-                    }
-                }
-                "indent-guides" => {
-                    if let Ok(val) = v.parse::<bool>() {
-                        ed.config.editor.indent_guides.render = val;
-                    }
-                }
-                "lsp-show-diagnostics" => {
-                    if let Ok(val) = v.parse::<bool>() {
-                        ed.config.editor.lsp.show_diagnostics = val;
-                    }
-                }
-                "lsp-show-completion" => {
-                    if let Ok(val) = v.parse::<bool>() {
-                        ed.config.editor.lsp.show_completion = val;
-                    }
-                }
-                "lsp-show-signature-help" => {
-                    if let Ok(val) = v.parse::<bool>() {
-                        ed.config.editor.lsp.show_signature_help = val;
-                    }
-                }
-                "lsp-display-inlay-hints" => {
-                    if let Ok(val) = v.parse::<bool>() {
-                        ed.config.editor.lsp.display_inlay_hints = val;
-                    }
-                }
-                "lsp-semantic-tokens" => {
-                    if let Ok(val) = v.parse::<bool>() {
-                        ed.config.editor.lsp.semantic_tokens = val;
-                    }
-                }
-                "git-enabled" => {
-                    if let Ok(val) = v.parse::<bool>() {
-                        ed.config.editor.git.enabled = val;
-                    }
-                }
-                "search-smart-case" => {
-                    if let Ok(val) = v.parse::<bool>() {
-                        ed.config.editor.search.smart_case = val;
-                    }
-                }
-                "search-wrap-around" => {
-                    if let Ok(val) = v.parse::<bool>() {
-                        ed.config.editor.search.wrap_around = val;
-                    }
-                }
-                _ => {}
+            // Resolve dot-notation key to JSON pointer path.
+            // Supports both `editor.cursor-column` and flat `cursor-column` (backward compat).
+            let key_path = if k.contains('.') {
+                k.replace('.', "/")
+            } else {
+                format!("editor/{}", k)
+            };
+            let pointer = format!("/{}", key_path);
+
+            let mut json = serde_json::json!(ed.config.editor);
+
+            // Check that the key exists before attempting to set.
+            if json.pointer(&pointer).is_none() {
+                ed.status_message = Some(format!("unknown option: {k}"));
+                return;
             }
+
+            // Parse the new value based on the current field type.
+            // String fields take the raw value; other fields are parsed as JSON.
+            let new_value = match json.pointer(&pointer) {
+                Some(serde_json::Value::String(_)) => serde_json::Value::String(v.clone()),
+                _ => match serde_json::from_str(&v) {
+                    Ok(val) => val,
+                    Err(_) => {
+                        ed.status_message = Some(format!("invalid value for {k}: {v}"));
+                        return;
+                    }
+                },
+            };
+
+            if let Some(target) = json.pointer_mut(&pointer) {
+                *target = new_value;
+                if let Ok(updated) = serde_json::from_value::<editor_config>(json) {
+                    ed.config.editor = updated;
+                } else {
+                    ed.status_message = Some(format!("failed to apply {k} = {v}"));
+                    return;
+                }
+            }
+
             ed.status_message = Some(format!("set {k} = {v}"));
         }
         Ok(editor_command::get_option(k)) => {
-            let val = match k.as_str() {
-                "scrolloff" => ed.config.editor.scrolloff.to_string(),
-                "tab-width" => ed.config.editor.tab_width.to_string(),
-                "cursor-column" => ed.config.editor.cursor_column.to_string(),
-                "true-color" => ed.config.editor.true_color.to_string(),
-                "insert-spaces" => ed.config.editor.insert_spaces.to_string(),
-                "mouse" => ed.config.editor.mouse.to_string(),
-                "auto-pairs" => ed.config.editor.auto_pairs.to_string(),
-                "auto-save" => ed.config.editor.auto_save.to_string(),
-                "soft-wrap" => ed.config.editor.soft_wrap.enable.to_string(),
-                "indent-guides" => ed.config.editor.indent_guides.render.to_string(),
-                "lsp-show-diagnostics" => ed.config.editor.lsp.show_diagnostics.to_string(),
-                "lsp-show-completion" => ed.config.editor.lsp.show_completion.to_string(),
-                "lsp-show-signature-help" => ed.config.editor.lsp.show_signature_help.to_string(),
-                "lsp-display-inlay-hints" => ed.config.editor.lsp.display_inlay_hints.to_string(),
-                "lsp-semantic-tokens" => ed.config.editor.lsp.semantic_tokens.to_string(),
-                "git-enabled" => ed.config.editor.git.enabled.to_string(),
-                "search-smart-case" => ed.config.editor.search.smart_case.to_string(),
-                "search-wrap-around" => ed.config.editor.search.wrap_around.to_string(),
-                _ => "unknown option".to_string(),
+            let key_path = if k.contains('.') {
+                k.replace('.', "/")
+            } else {
+                format!("editor/{}", k)
             };
+            let pointer = format!("/{}", key_path);
+
+            let json = serde_json::json!(ed.config.editor);
+            let val = json
+                .pointer(&pointer)
+                .map(|v| v.to_string())
+                .unwrap_or_else(|| "unknown option".to_string());
+
             ed.status_message = Some(format!("{k} = {val}"));
         }
         Ok(editor_command::toggle_option(k)) => {
-            let val = match k.as_str() {
-                "cursor-column" => {
-                    ed.config.editor.cursor_column = !ed.config.editor.cursor_column;
-                    ed.config.editor.cursor_column
-                }
-                "true-color" => {
-                    ed.config.editor.true_color = !ed.config.editor.true_color;
-                    ed.config.editor.true_color
-                }
-                "insert-spaces" => {
-                    ed.config.editor.insert_spaces = !ed.config.editor.insert_spaces;
-                    ed.config.editor.insert_spaces
-                }
-                "mouse" => {
-                    ed.config.editor.mouse = !ed.config.editor.mouse;
-                    ed.config.editor.mouse
-                }
-                "auto-pairs" => {
-                    ed.config.editor.auto_pairs = !ed.config.editor.auto_pairs;
-                    ed.config.editor.auto_pairs
-                }
-                "auto-save" => {
-                    ed.config.editor.auto_save = !ed.config.editor.auto_save;
-                    ed.config.editor.auto_save
-                }
-                "soft-wrap" => {
-                    ed.config.editor.soft_wrap.enable = !ed.config.editor.soft_wrap.enable;
-                    ed.config.editor.soft_wrap.enable
-                }
-                "indent-guides" => {
-                    ed.config.editor.indent_guides.render = !ed.config.editor.indent_guides.render;
-                    ed.config.editor.indent_guides.render
-                }
-                "lsp-show-diagnostics" => {
-                    ed.config.editor.lsp.show_diagnostics = !ed.config.editor.lsp.show_diagnostics;
-                    ed.config.editor.lsp.show_diagnostics
-                }
-                "lsp-show-completion" => {
-                    ed.config.editor.lsp.show_completion = !ed.config.editor.lsp.show_completion;
-                    ed.config.editor.lsp.show_completion
-                }
-                "lsp-show-signature-help" => {
-                    ed.config.editor.lsp.show_signature_help = !ed.config.editor.lsp.show_signature_help;
-                    ed.config.editor.lsp.show_signature_help
-                }
-                "lsp-display-inlay-hints" => {
-                    ed.config.editor.lsp.display_inlay_hints = !ed.config.editor.lsp.display_inlay_hints;
-                    ed.config.editor.lsp.display_inlay_hints
-                }
-                "lsp-semantic-tokens" => {
-                    ed.config.editor.lsp.semantic_tokens = !ed.config.editor.lsp.semantic_tokens;
-                    ed.config.editor.lsp.semantic_tokens
-                }
-                "git-enabled" => {
-                    ed.config.editor.git.enabled = !ed.config.editor.git.enabled;
-                    ed.config.editor.git.enabled
-                }
-                "search-smart-case" => {
-                    ed.config.editor.search.smart_case = !ed.config.editor.search.smart_case;
-                    ed.config.editor.search.smart_case
-                }
-                "search-wrap-around" => {
-                    ed.config.editor.search.wrap_around = !ed.config.editor.search.wrap_around;
-                    ed.config.editor.search.wrap_around
+            let key_path = if k.contains('.') {
+                k.replace('.', "/")
+            } else {
+                format!("editor/{}", k)
+            };
+            let pointer = format!("/{}", key_path);
+
+            let mut json = serde_json::json!(ed.config.editor);
+
+            let val = match json.pointer_mut(&pointer) {
+                Some(serde_json::Value::Bool(b)) => {
+                    *b = !*b;
+                    b.to_string()
                 }
                 _ => {
                     ed.status_message = Some(format!("cannot toggle {k}"));
                     return;
                 }
             };
+
+            if let Ok(updated) = serde_json::from_value::<editor_config>(json) {
+                ed.config.editor = updated;
+            } else {
+                ed.status_message = Some(format!("failed to apply toggle {k}"));
+                return;
+            }
+
             ed.status_message = Some(format!("{k} = {val}"));
         }
         Ok(editor_command::goto_line(target_line)) => {

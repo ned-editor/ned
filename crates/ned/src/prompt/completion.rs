@@ -2,6 +2,87 @@
 
 use super::state::prompt_state;
 
+/// A completion candidate: either a static command name or a dynamic argument string.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum completion_item {
+    /// A typable command with documentation.
+    Command(&'static command_doc),
+    /// A dynamic argument completion (config key, theme name, filename, etc.).
+    Arg(String),
+}
+
+/// A completer function that takes the current argument prefix and returns matching candidates.
+pub type config_completer = fn(&str) -> Vec<String>;
+
+/// Returns no completions.
+pub fn completer_none(_prefix: &str) -> Vec<String> {
+    Vec::new()
+}
+
+/// Completes config keys in dot notation (e.g. `editor.scrolloff`, `editor.lsp.enabled`).
+#[must_use]
+pub fn config_keys(prefix: &str) -> Vec<String> {
+    let json = serde_json::json!(ned_config::editor::editor_config::default());
+    let mut keys = Vec::new();
+    extract_keys(&json, &mut keys, None);
+    keys.into_iter()
+        .filter(|k| k.starts_with(prefix))
+        .collect()
+}
+
+/// Recursively extracts leaf key paths from a JSON value.
+fn extract_keys(value: &serde_json::Value, keys: &mut Vec<String>, scope: Option<&str>) {
+    if let Some(map) = value.as_object() {
+        for (key, value) in map {
+            let key = match scope {
+                Some(scope) => format!("{scope}.{key}"),
+                None => key.clone(),
+            };
+            extract_keys(value, keys, Some(&key));
+            if !value.is_object() {
+                keys.push(key);
+            }
+        }
+    }
+}
+
+/// Completes theme names from available theme files.
+#[must_use]
+pub fn themes(prefix: &str) -> Vec<String> {
+    let mut names = Vec::new();
+    for dir in ned_config::dirs::theme_dirs() {
+        if let Ok(entries) = std::fs::read_dir(dir) {
+            for entry in entries.flatten() {
+                if let Some(ext) = entry.path().extension().and_then(|e| e.to_str()) {
+                    if ext == "toml" {
+                        if let Some(name) = entry.path().file_stem().and_then(|n| n.to_str()) {
+                            names.push(name.to_string());
+                        }
+                    }
+                }
+            }
+        }
+    }
+    names.sort();
+    names.dedup();
+    names.into_iter().filter(|n| n.starts_with(prefix)).collect()
+}
+
+/// Completes filenames in the current directory.
+#[must_use]
+pub fn filenames(prefix: &str) -> Vec<String> {
+    let mut names = Vec::new();
+    if let Ok(entries) = std::fs::read_dir(".") {
+        for entry in entries.flatten() {
+            if let Some(name) = entry.file_name().to_str() {
+                names.push(name.to_string());
+            }
+        }
+    }
+    names.sort();
+    names.into_iter().filter(|n| n.starts_with(prefix)).collect()
+}
+
 /// Documentation and signature metadata for a typable command.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct command_doc {
@@ -10,6 +91,23 @@ pub struct command_doc {
     /// Detailed description of command behavior and options.
     pub doc: &'static str,
 }
+
+/// Registry of command name → completer function.
+/// Commands not listed here have no argument completion.
+pub static COMPLETERS: &[(&str, config_completer)] = &[
+    ("set", config_keys),
+    ("set-option", config_keys),
+    ("get", config_keys),
+    ("get-option", config_keys),
+    ("toggle", config_keys),
+    ("toggle-option", config_keys),
+    ("theme", themes),
+    ("open", filenames),
+    ("edit", filenames),
+    ("e", filenames),
+    ("write", filenames),
+    ("w", filenames),
+];
 
 /// Complete registry of Ned typable commands and aliases with full documentation, sorted alphabetically.
 pub const COMMANDS: &[command_doc] = &[
@@ -492,7 +590,19 @@ pub enum completion_direction {
     backward,
 }
 
-/// Recalculates matching completions based on the currently typed command prefix.
+/// Finds the argument completer registered for a command name, if any.
+fn find_completer(cmd_token: &str) -> Option<config_completer> {
+    COMPLETERS
+        .iter()
+        .find(|(name, _)| *name == cmd_token)
+        .map(|(_, comp)| *comp)
+}
+
+/// Recalculates matching completions based on the currently typed input.
+///
+/// When the input is just a command name prefix (no space), completes command names.
+/// When the input has a space after a recognized command, completes arguments using
+/// that command's registered completer (if any).
 pub fn recalculate_completion(prompt: &mut prompt_state) {
     prompt.selection = None;
     if prompt.prefix != ":" {
@@ -501,15 +611,43 @@ pub fn recalculate_completion(prompt: &mut prompt_state) {
     }
 
     let trimmed = prompt.input.trim_start();
+
+    // If there's a space, we may be completing arguments for a known command.
+    if let Some(space_idx) = trimmed.find(' ') {
+        let cmd_token = &trimmed[..space_idx];
+        let arg_prefix = &trimmed[space_idx + 1..];
+
+        // Only dispatch to a completer if the command is exactly recognized.
+        if COMMANDS.iter().any(|c| c.name == cmd_token) {
+            if let Some(comp) = find_completer(cmd_token) {
+                let matches: Vec<completion_item> = comp(arg_prefix)
+                    .into_iter()
+                    .map(completion_item::Arg)
+                    .collect();
+                prompt.completion = matches;
+                return;
+            }
+        }
+    }
+
+    // Command name completion (existing behavior).
     let cmd_token = trimmed.split_whitespace().next().unwrap_or("");
 
-    let mut matches: Vec<&'static command_doc> = COMMANDS
+    let mut matches: Vec<completion_item> = COMMANDS
         .iter()
         .filter(|c| c.name.starts_with(cmd_token))
+        .map(completion_item::Command)
         .collect();
 
     // Sort alphabetically matching Helix TYPABLE_COMMAND_LIST
-    matches.sort_by_key(|c| c.name);
+    matches.sort_by(|a, b| {
+        match (a, b) {
+            (completion_item::Command(ca), completion_item::Command(cb)) => ca.name.cmp(cb.name),
+            (completion_item::Command(ca), completion_item::Arg(cb)) => ca.name.cmp(cb.as_str()),
+            (completion_item::Arg(ca), completion_item::Command(cb)) => ca.as_str().cmp(cb.name),
+            (completion_item::Arg(ca), completion_item::Arg(cb)) => ca.cmp(cb),
+        }
+    });
     prompt.completion = matches;
 }
 
@@ -538,15 +676,28 @@ pub fn change_completion_selection(prompt: &mut prompt_state, direction: complet
     };
 
     prompt.selection = Some(next_idx);
-    let selected_item = prompt.completion[next_idx];
+    let selected_item = &prompt.completion[next_idx];
 
-    // Replace command token with selected item
     let trimmed = prompt.input.trim_start();
-    let parts: Vec<&str> = trimmed.splitn(2, ' ').collect();
-    if parts.len() > 1 {
-        prompt.input = format!("{} {}", selected_item.name, parts[1]);
-    } else {
-        prompt.input = selected_item.name.to_string();
+    match selected_item {
+        completion_item::Command(cmd) => {
+            // Replace command token, preserve any existing arguments.
+            let parts: Vec<&str> = trimmed.splitn(2, ' ').collect();
+            if parts.len() > 1 {
+                prompt.input = format!("{} {}", cmd.name, parts[1]);
+            } else {
+                prompt.input = cmd.name.to_string();
+            }
+        }
+        completion_item::Arg(text) => {
+            // Replace the argument token (everything after the first space).
+            let parts: Vec<&str> = trimmed.splitn(2, ' ').collect();
+            if parts.len() > 1 {
+                prompt.input = format!("{} {}", parts[0], text);
+            } else {
+                prompt.input = text.clone();
+            }
+        }
     }
     prompt.cursor = prompt.input.chars().count();
 }
@@ -560,7 +711,7 @@ pub fn exit_selection(prompt: &mut prompt_state) {
 #[must_use]
 pub fn active_doc(prompt: &prompt_state) -> Option<(&'static str, &'static str)> {
     if let Some(idx) = prompt.selection {
-        if let Some(cmd) = prompt.completion.get(idx) {
+        if let Some(completion_item::Command(cmd)) = prompt.completion.get(idx) {
             return Some((cmd.name, cmd.doc));
         }
     }

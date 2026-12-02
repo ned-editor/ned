@@ -2,7 +2,7 @@
 
 use ned_tui::input::events::KeyEvent;
 
-use super::completion::{command_doc, completion_direction};
+use super::completion::{completion_direction, completion_item};
 
 /// Result of processing a key event in prompt mode.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -24,8 +24,8 @@ pub struct prompt_state {
     pub input: String,
     /// Cursor character index within `input`.
     pub cursor: usize,
-    /// Matching candidate items.
-    pub completion: Vec<&'static command_doc>,
+    /// Matching candidate items (command names or dynamic argument completions).
+    pub completion: Vec<completion_item>,
     /// Selected completion candidate index if active.
     pub selection: Option<usize>,
 }

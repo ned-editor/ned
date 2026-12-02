@@ -55,6 +55,7 @@ dependencies = [
  "ned_text",
  "ned_tree",
  "ned_tui",
+ "serde_json",
  "yokio",
 ]
 

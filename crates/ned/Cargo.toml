@@ -24,4 +24,5 @@ ned_fuzz = { path = "../ned_fuzz" }
 ned_git = { path = "../ned_git" }
 ned_text = { path = "../ned_text" }
 ned_rope = { path = "../ned_rope" }
+serde_json = { workspace = true }
 yokio = { workspace = true }
