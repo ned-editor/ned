@@ -68,19 +68,54 @@ pub fn themes(prefix: &str) -> Vec<String> {
     names.into_iter().filter(|n| n.starts_with(prefix)).collect()
 }
 
-/// Completes filenames in the current directory.
+/// Completes filenames in the current directory, handling path prefixes.
+///
+/// If `prefix` contains a directory component (e.g. `src/` or `./config/`),
+/// lists the contents of that directory and returns matches with the
+/// directory prefix preserved. Otherwise lists the current working directory.
 #[must_use]
 pub fn filenames(prefix: &str) -> Vec<String> {
-    let mut names = Vec::new();
-    if let Ok(entries) = std::fs::read_dir(".") {
+    // Split prefix into directory part and filename-prefix part.
+    let (dir, name_prefix) = match prefix.rsplit_once('/') {
+        Some((dir, name)) if !dir.is_empty() => {
+            // Handle trailing slash: "src/" -> dir="src", name=""
+            let dir_path = if dir.ends_with('/') { dir.to_string() } else { dir.to_string() };
+            (Some(dir_path), name)
+        }
+        _ => (None, prefix),
+    };
+
+    let dir_path = dir.as_deref().unwrap_or(".");
+    let mut names: Vec<String> = Vec::new();
+
+    if let Ok(entries) = std::fs::read_dir(dir_path) {
         for entry in entries.flatten() {
-            if let Some(name) = entry.file_name().to_str() {
-                names.push(name.to_string());
+            let Some(name) = entry.file_name().to_str().map(|s| s.to_string()) else {
+                continue;
+            };
+            if !name.starts_with(name_prefix) {
+                continue;
+            }
+            let base = match &dir {
+                Some(d) => format!("{d}/{name}"),
+                None => name.clone(),
+            };
+            names.push(base.clone());
+            // Append "/" to directory names so the user can keep navigating.
+            if let Ok(metadata) = entry.metadata() {
+                if metadata.is_dir() {
+                    let with_slash = format!("{base}/");
+                    if !names.contains(&with_slash) {
+                        names.push(with_slash);
+                    }
+                }
             }
         }
     }
+
     names.sort();
-    names.into_iter().filter(|n| n.starts_with(prefix)).collect()
+    names.dedup();
+    names
 }
 
 /// Documentation and signature metadata for a typable command.
@@ -103,6 +138,7 @@ pub static COMPLETERS: &[(&str, config_completer)] = &[
     ("toggle-option", config_keys),
     ("theme", themes),
     ("open", filenames),
+    ("o", filenames),
     ("edit", filenames),
     ("e", filenames),
     ("write", filenames),

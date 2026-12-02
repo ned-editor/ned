@@ -51,6 +51,16 @@ pub fn render_prompt(
         let completions = &prompt.completion;
         let base_width = 30u16;
 
+        // Clear the completion zone (up to 10 rows above the command line) so
+        // stale completion grids from previous frames don't linger as "ghost lines"
+        // when completions disappear or shrink.
+        let clear_from = cmdline_row.saturating_sub(11);
+        for r in clear_from..cmdline_row {
+            for c in 0..width {
+                screen.set(point(c, r), &cmdline_style, " ");
+            }
+        }
+
         let completion_height = if completions.is_empty() {
             0
         } else {
