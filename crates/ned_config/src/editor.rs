@@ -386,6 +386,11 @@ fn default_scroll_lines() -> usize {
     3
 }
 
+/// Default bufferline display policy: show when multiple buffers are open.
+fn default_bufferline_multiple() -> bufferline_style {
+    bufferline_style::multiple
+}
+
 /// Warning emitted during configuration parsing or validation.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct config_warning {
@@ -452,7 +457,7 @@ pub struct editor_config {
     #[serde(default = "default_true")]
     pub mouse: bool,
     /// Top bufferline display policy.
-    #[serde(default)]
+    #[serde(default = "default_bufferline_multiple")]
     pub bufferline: bufferline_style,
     /// Visual ruler column indicators.
     #[serde(default)]

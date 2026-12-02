@@ -81,6 +81,11 @@ tabstop = { modifiers = ["italic"], bg = "bossanova" }
 "ui.menu.selected" = { fg = "revolver", bg = "white" }
 "ui.menu.scroll" = { fg = "lavender", bg = "comet" }
 
+"ui.bufferline" = { bg = "revolver" }
+"ui.bufferline.active" = { fg = "lilac", bg = "bossanova", modifiers = ["bold"] }
+"ui.bufferline.inactive" = { fg = "comet", bg = "revolver" }
+"ui.bufferline.modified" = { fg = "lightning", bg = "bossanova" }
+
 "diagnostic.hint" = { underline = { color = "silver", style = "curl" } }
 "diagnostic.info" = { underline = { color = "delta", style = "curl" } }
 "diagnostic.warning" = { underline = { color = "lightning", style = "curl" } }

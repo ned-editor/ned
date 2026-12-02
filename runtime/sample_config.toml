@@ -62,8 +62,8 @@ scroll-lines = 3
 mouse = true
 
 # Top bufferline display policy: "never", "always", or "multiple".
-# Default: "never"
-bufferline = "never"
+# Default: "multiple"
+bufferline = "multiple"
 
 # Visual ruler column indicators (array of positive integers).
 # Default: []

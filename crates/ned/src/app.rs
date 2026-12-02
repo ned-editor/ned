@@ -4,7 +4,7 @@ use std::cell::RefCell;
 use std::io::{self, Write};
 use std::rc::Rc;
 
-use ::ned_config::{cursor_shape, mode, ned_config};
+use ::ned_config::{bufferline_style, cursor_shape, mode, ned_config};
 use ned_core::editor;
 use ned_tui::input::events::{
     Event, KeyCode, KeyEvent, KeyModifier, MouseButton, MouseEvent, MouseEventKind,
@@ -20,7 +20,7 @@ use ned_tui::Termit;
 use crate::input_mapping::translate_key_event;
 use crate::picker::{picker_action, picker_state};
 use crate::prompt::{prompt_action, prompt_state};
-use crate::ui::{cursor_render_info, render_frame};
+use crate::ui::{buffer_tab, cursor_render_info, frame_render_info, render_frame};
 
 /// Internal mutable state shared between event loop and input handlers.
 struct app_state {
@@ -38,19 +38,22 @@ struct app_state {
     keep_alive: Option<yokio::KeepAlive>,
     /// Active asynchronous input watcher.
     input_watcher: Option<InputWatcher>,
+    /// Clickable buffer tab regions from the last render (for mouse handling).
+    buffer_tabs: Vec<buffer_tab>,
 }
 
 impl app_state {
     /// Paints the editor frame and flushes updates to the terminal.
     fn render(&mut self) -> io::Result<()> {
-        let c_info = render_frame(
+        let frame_info: frame_render_info = render_frame(
             self.termit.screen_mut(),
             &mut self.ed,
             self.prompt.as_ref(),
             self.picker.as_ref(),
         );
+        self.buffer_tabs = frame_info.buffer_tabs;
         self.termit.print(None)?;
-        sync_cursor(c_info)
+        sync_cursor(frame_info.cursor)
     }
 }
 
@@ -133,6 +136,7 @@ pub fn run_with_config<P: AsRef<std::path::Path>>(
         handle: handle.clone(),
         keep_alive: Some(keep_alive),
         input_watcher: None,
+        buffer_tabs: Vec::new(),
     }));
 
     // Initial paint and screen flush
@@ -411,7 +415,15 @@ fn handle_mouse_event(app: &mut app_state, mouse_ev: &MouseEvent) {
         return;
     }
 
-    let editor_height = height.saturating_sub(2);
+    // Account for bufferline row offset when present.
+    let show_bufferline = matches!(
+        app.ed.config.editor.bufferline,
+        bufferline_style::always
+    ) || (app.ed.config.editor.bufferline == bufferline_style::multiple
+        && app.ed.documents.len() > 1);
+    let bufferline_offset = u16::from(show_bufferline && height >= 3);
+
+    let editor_height = height.saturating_sub(3);
     let doc_id = app.ed.active_doc_id;
     let total_lines = app
         .ed
@@ -420,24 +432,48 @@ fn handle_mouse_event(app: &mut app_state, mouse_ev: &MouseEvent) {
         .map_or(1, |d| d.text().line_count().max(1));
     let gutter_width = crate::ui::calculate_gutter_width(total_lines);
 
+    let editor_row = mouse_ev.row.saturating_sub(bufferline_offset);
+
+    // Bufferline click: switch to the clicked buffer tab.
+    if mouse_ev.row == 0 && !app.buffer_tabs.is_empty() {
+        if let Some(tab) = app
+            .buffer_tabs
+            .iter()
+            .find(|t| mouse_ev.column >= t.col && mouse_ev.column < t.end_col)
+        {
+            if tab.doc_id != app.ed.active_doc_id {
+                app.ed.active_doc_id = tab.doc_id;
+                if let Some(v) = app.ed.views.get_mut(&app.ed.active_view_id) {
+                    v.doc_id = tab.doc_id;
+                }
+                app.ed.ensure_active_cursor_visible();
+            }
+            return;
+        }
+    }
+
     match mouse_ev.kind {
         MouseEventKind::Down(MouseButton::Left) => {
-            app.ed.handle_mouse_click(
-                mouse_ev.column,
-                mouse_ev.row,
-                gutter_width,
-                editor_height,
-                false,
-            );
+            if editor_row < editor_height {
+                app.ed.handle_mouse_click(
+                    mouse_ev.column,
+                    editor_row,
+                    gutter_width,
+                    editor_height,
+                    false,
+                );
+            }
         }
         MouseEventKind::Drag(MouseButton::Left) => {
-            app.ed.handle_mouse_click(
-                mouse_ev.column,
-                mouse_ev.row,
-                gutter_width,
-                editor_height,
-                true,
-            );
+            if editor_row < editor_height {
+                app.ed.handle_mouse_click(
+                    mouse_ev.column,
+                    editor_row,
+                    gutter_width,
+                    editor_height,
+                    true,
+                );
+            }
         }
         MouseEventKind::ScrollUp => {
             let lines = app.ed.config.editor.scroll_lines as isize;

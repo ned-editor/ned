@@ -18,6 +18,8 @@ pub use gutter::calculate_gutter_width;
 
 /// Renders the editor lines, gutter, syntax tokens, and selection overlays.
 ///
+/// `top_row` is the first screen row to render into (allows rendering below a bufferline).
+///
 /// # Panics
 ///
 /// Panics if the active document or view does not exist in the editor.
@@ -27,6 +29,7 @@ pub fn render_editor(
     width: u16,
     editor_height: u16,
     gutter_width: u16,
+    top_row: u16,
 ) {
     let doc_id = ed.active_doc_id;
     let view_id = ed.active_view_id;
@@ -95,6 +98,7 @@ pub fn render_editor(
 
     // 2. Render editor lines (Gutter + Text area)
     for row in 0..editor_height {
+        let screen_row = top_row + row;
         let line_idx = start_line + (row as usize);
         let is_active_line = line_idx == active_line_idx;
         let line_bg = cursor::resolve_line_background(
@@ -139,7 +143,7 @@ pub fn render_editor(
             );
             gutter::render_gutter_row(
                 screen,
-                row,
+                screen_row,
                 gutter_width,
                 diag_sym,
                 &diag_style,
@@ -151,7 +155,7 @@ pub fn render_editor(
 
             // --- Text Area rendering ---
             // Fill line background
-            buffer::fill_line_background(screen, row, gutter_width, width, &line_bg);
+            buffer::fill_line_background(screen, screen_row, gutter_width, width, &line_bg);
 
             // Compute the byte range for this line directly, avoiding the redundant tree walks
             // that `rope::line()` performs internally plus an extra `line_to_byte` lookup here.
@@ -290,22 +294,22 @@ pub fn render_editor(
                     for v_col in v_start..v_end {
                         if v_col >= vp_left && v_col < vp_right {
                             let screen_col = gutter_width + (v_col - vp_left) as u16;
-                            screen.set(point(screen_col, row), &token_style, " ");
+                            screen.set(point(screen_col, screen_row), &token_style, " ");
                         }
                     }
                 } else if v_start < vp_left {
                     // Left edge clipping of wide glyph: emit single blank cell at column 0 of text area
                     let screen_col = gutter_width;
-                    screen.set(point(screen_col, row), &token_style, " ");
+                    screen.set(point(screen_col, screen_row), &token_style, " ");
                 } else if v_end > vp_right {
                     // Right edge clipping of wide glyph: emit single blank cell at rightmost text cell
                     let screen_col = gutter_width + (v_start - vp_left) as u16;
-                    screen.set(point(screen_col, row), &token_style, " ");
+                    screen.set(point(screen_col, screen_row), &token_style, " ");
                 } else {
                     let screen_col = gutter_width + (v_start - vp_left) as u16;
-                    screen.set(point(screen_col, row), &token_style, g);
+                    screen.set(point(screen_col, screen_row), &token_style, g);
                     if g_width == 2 && screen_col + 1 < width {
-                        screen.set(point(screen_col + 1, row), &token_style, "");
+                        screen.set(point(screen_col + 1, screen_row), &token_style, "");
                     }
                 }
             }
@@ -326,14 +330,14 @@ pub fn render_editor(
                     inline_style.italic = Some(true);
                     let first_line = diag_msg.lines().next().unwrap_or("");
                     let display_msg = format!("■ {first_line}");
-                    draw_str(screen, eol_col, row, &display_msg, &inline_style, width);
+                    draw_str(screen, eol_col, screen_row, &display_msg, &inline_style, width);
                 }
             }
         } else {
             // Beyond EOF: Helix virtual line indicator `~`
             buffer::render_beyond_eof(
                 screen,
-                row,
+                screen_row,
                 gutter_width,
                 width,
                 &gutter_style,

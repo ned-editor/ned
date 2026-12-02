@@ -1,13 +1,15 @@
 //! User interface rendering coordination painting editor, statusline, prompt, picker, and which-key popups.
 
+pub mod bufferline;
 pub mod editor;
 pub mod info;
 pub mod picker;
 pub mod prompt;
 pub mod statusline;
 
+pub use bufferline::{buffer_tab, render_bufferline};
 pub use editor::calculate_gutter_width;
-use ned_config::cursor_shape;
+use ned_config::{bufferline_style, cursor_shape};
 use ned_core::editor as editor_state;
 use ned_tui::geometry::{point, Point};
 use ned_tui::output::style::Style;
@@ -31,9 +33,19 @@ pub struct cursor_render_info {
     pub visible: bool,
 }
 
+/// Combined output of a frame render: cursor position plus clickable buffer tab regions.
+#[derive(Debug, Clone)]
+pub struct frame_render_info {
+    /// Cursor positioning information for post-paint terminal synchronization.
+    pub cursor: cursor_render_info,
+    /// Clickable buffer tab regions (empty when prompt/picker is active).
+    pub buffer_tabs: Vec<buffer_tab>,
+}
+
 /// Paints the entire editor frame to the double-buffered `Screen`.
 ///
-/// Returns cursor positioning information for post-paint terminal synchronization.
+/// Returns cursor positioning information and buffer tab regions for post-paint
+/// terminal synchronization and mouse handling.
 ///
 /// # Panics
 ///
@@ -43,21 +55,26 @@ pub fn render_frame(
     ed: &mut editor_state,
     prompt: Option<&prompt_state>,
     picker: Option<&picker_state>,
-) -> cursor_render_info {
+) -> frame_render_info {
     let Point {
         col: width,
         row: height,
     } = screen.size();
     if width < 5 || height < 2 {
-        return cursor_render_info {
-            col: 0,
-            row: 0,
-            shape: cursor_shape::block,
-            visible: false,
+        return frame_render_info {
+            cursor: cursor_render_info {
+                col: 0,
+                row: 0,
+                shape: cursor_shape::block,
+                visible: false,
+            },
+            buffer_tabs: Vec::new(),
         };
     }
 
-    let editor_height = height.saturating_sub(2);
+    // Bufferline consumes row 0 when shown; editor loses one row.
+    let bufferline_row: u16 = 0;
+    let editor_height = height.saturating_sub(3);
     let statusline_row = height.saturating_sub(2);
     let cmdline_row = height.saturating_sub(1);
 
@@ -68,8 +85,21 @@ pub fn render_frame(
         .map_or(1, |d| d.text().line_count().max(1));
     let gutter_width = calculate_gutter_width(total_lines);
 
-    // 1. Render main editor text area & gutter
-    editor::render_editor(screen, ed, width, editor_height, gutter_width);
+    // 0. Render bufferline tab bar (when configured and multiple buffers exist).
+    let show_bufferline = matches!(
+        ed.config.editor.bufferline,
+        bufferline_style::always
+    ) || (ed.config.editor.bufferline == bufferline_style::multiple
+        && ed.documents.len() > 1);
+
+    let mut buffer_tabs: Vec<buffer_tab> = Vec::new();
+    if show_bufferline && height >= 3 {
+        buffer_tabs = render_bufferline(screen, ed, width, bufferline_row);
+    }
+
+    // 1. Render main editor text area & gutter (below bufferline).
+    let editor_top_row = u16::from(show_bufferline && height >= 3);
+    editor::render_editor(screen, ed, width, editor_height, gutter_width, editor_top_row);
 
     // 2. Render statusline
     statusline::render_statusline(screen, ed, width, statusline_row);
@@ -86,9 +116,22 @@ pub fn render_frame(
 
     // 4. Overlays: prompt or picker or editor status
     if let Some(p) = prompt {
-        prompt::render_prompt(screen, ed, p, width, cmdline_row)
+        let cursor = prompt::render_prompt(screen, ed, p, width, cmdline_row);
+        frame_render_info {
+            cursor,
+            buffer_tabs,
+        }
     } else if let Some(p) = picker {
-        picker::render_picker(screen, ed, p, width, height)
+        let _ = picker::render_picker(screen, ed, p, width, height);
+        frame_render_info {
+            cursor: cursor_render_info {
+                col: 0,
+                row: 0,
+                shape: cursor_shape::block,
+                visible: false,
+            },
+            buffer_tabs,
+        }
     } else {
         // Auto-expire status messages that have passed their expiry instant.
         let now = Instant::now();
@@ -141,7 +184,10 @@ pub fn render_frame(
             );
         }
 
-        cursor_info
+        frame_render_info {
+            cursor: cursor_info,
+            buffer_tabs,
+        }
     }
 }
 

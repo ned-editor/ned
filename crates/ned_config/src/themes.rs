@@ -183,6 +183,16 @@ impl theme {
             "ui.cursorline.primary",
             style::new().bg(slate),
         );
+        t.insert("ui.bufferline", style::new().bg(basalt));
+        t.insert(
+            "ui.bufferline.active",
+            style::new().fg(clay).bg(pebble).modifier(modifier {
+                bold: true,
+                ..Default::default()
+            }),
+        );
+        t.insert("ui.bufferline.inactive", style::new().fg(ash).bg(basalt));
+        t.insert("ui.bufferline.modified", style::new().fg(terracotta).bg(pebble));
         t.insert(
             "special",
             style::new().fg(amber).modifier(modifier {
